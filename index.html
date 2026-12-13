@@ -1738,8 +1738,19 @@ function nvCode(code){
 // Welke producten lijken op de gevonden naam? Gedeelde woorden van 3+ letters, langste eerst.
 // Zelfde woord, of alleen een meervoud/verkleining verschil (rijst/rijsten, blik/blikken); 4+ letters.
 const nvZelfdeWoord = (a, b) => a.length >= 4 && b.length >= 4 && (a === b || ((a.startsWith(b) || b.startsWith(a)) && Math.abs(a.length - b.length) <= 2));
+// Merken en soorten die hetzelfde product zijn (Wasa is knäckebröd, en zo'n pak zet je bij crackers)
+const NV_GELIJK = [
+  ['wasa', 'knäckebröd', 'knackebrod', 'knekkebrød', 'cracker', 'crackers', 'beschuit', 'beschuiten', 'toast', 'rijstwafel', 'rijstwafels', 'biscuit', 'biscuits'],
+  ['pasta', 'spaghetti', 'macaroni', 'penne', 'fusilli', 'tagliatelle', 'vermicelli'],
+  ['havermout', 'haver', 'muesli', 'granola'],
+  ['pindakaas', 'notenpasta'],
+  ['halvarine', 'margarine', 'boter'],
+  ['sperziebonen', 'prinsessenbonen', 'snijbonen', 'sperzieboontjes'],
+  ['doperwten', 'doperwtjes', 'erwten', 'erwtjes'],
+];
 function nvLijktOp(tekst){
-  const w = woordjes(tekst || ''); if (!w.length) return [];
+  let w = woordjes(tekst || ''); if (!w.length) return [];
+  NV_GELIJK.forEach(g => { if (w.some(z => g.includes(z))) w = w.concat(g); });
   return nood().map(x => ({ x, score: woordjes(x.naam).filter(y => w.some(z => nvZelfdeWoord(y, z))).length }))
     .filter(r => r.score > 0).sort((a, b) => b.score - a.score).slice(0, 5).map(r => r.x);
 }
@@ -1773,7 +1784,8 @@ async function openKoppel(code){
   $('#nvk-gevonden').textContent = gevonden || (naam ? naam : 'Kies hieronder bij welk product uit je noodvoorraad dit hoort.');
   const voorstel = nvLijktOp(naam + ' ' + gevonden);
   $('#nvk-voorstel-blok').hidden = !voorstel.length;
-  $('#nvk-voorstel').innerHTML = voorstel.map(x => `<button type="button" class="chip" data-nvk="${esc(x.id)}">${esc(x.naam)}</button>`).join('');
+  $('#nvk-voorstel').innerHTML = voorstel.map(x => `<button type="button" class="chip" data-nvk="${esc(x.id)}">${esc(x.naam)}</button>`).join('')
+    + (voorstel.length ? '<button type="button" class="chip" data-nvk="__nieuw">+ Nieuw product</button>' : '');
   if (voorstel.length === 1) nvkKies(voorstel[0].id);
   else if (!voorstel.length) { nvkGroep = NV_GROENTE.test(naam + ' ' + gevonden) ? 'Groenten' : 'Overig voedsel'; nvkKies('__nieuw'); }   // niets gevonden dat past: nieuw product
 }
