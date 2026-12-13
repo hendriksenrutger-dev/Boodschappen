@@ -76,3 +76,34 @@ self.addEventListener('fetch', e => {
     })());
   }
 });
+
+// ---------- Pushmeldingen (noodvoorraad) ----------
+// De melding komt van de functie noodvoorraad-push in Supabase.
+self.addEventListener('push', e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch { m = { title: 'Boodschappen', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(m.title || 'Boodschappen', {
+    body: m.body || '',
+    tag: m.tag || 'boodschappen',
+    icon: new URL('icon-192.png', self.registration.scope).href,
+    data: m.data || {},
+    actions: Array.isArray(m.actions) ? m.actions.slice(0, 2) : [],
+  }));
+});
+
+// Tik op de melding of een knop: open de app (of de al geopende app) met de gekozen actie
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const actie = e.action || 'open';
+  if (actie === 'later') return;
+  const d = e.notification.data || {};
+  const url = new URL('./', self.registration.scope);
+  url.searchParams.set('nood', actie);
+  if (d.id) url.searchParams.set('id', d.id);
+  e.waitUntil((async () => {
+    const vensters = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const app = vensters.find(w => w.url.startsWith(self.registration.scope));
+    if (app) { try { await app.navigate(url.href); } catch {} return app.focus(); }
+    return self.clients.openWindow(url.href);
+  })());
+});
