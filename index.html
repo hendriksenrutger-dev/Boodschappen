@@ -147,6 +147,11 @@ h2{margin:0;font-family:var(--display);font-weight:700;font-size:22px}
   #nv-print td small{display:block;color:#555;font-size:8.5pt}
   #nv-print .let{font-weight:700}
   #nv-print .voet{margin-top:12px;font-size:8.5pt;color:#444}
+  #nv-print tr.hoofd td{border-bottom:none;padding-bottom:2px}
+  #nv-print tr.vak td{padding:0 4px 7px}
+  #nv-print .vakjes{display:flex;flex-wrap:wrap;gap:4px 5px}
+  #nv-print .vakjes span{display:inline-flex;align-items:flex-end;justify-content:center;width:19mm;height:7.5mm;border:0.8px solid #888;border-radius:2px;font-size:6.5pt;color:#aaa;padding-bottom:1px;box-sizing:border-box}
+  #nv-print .vakjes em{font-style:normal;font-size:7.5pt;color:#555;align-self:center;margin-right:2px;width:100%}
 }
 #scan-modus{order:2;height:34px;padding:0 14px;border-radius:999px;background:#E9A06B;color:#1C1B19;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
 #scan-lamp{order:3}
@@ -1348,6 +1353,17 @@ $('#nv-alles').addEventListener('click', () => {
   renderNood(); toast(n === 1 ? '1 product op de boodschappenlijst' : n + ' producten op de boodschappenlijst');
 });
 
+// Hoeveel vakjes om houdbaarheidsdatums op papier te noteren (één per blik, pak of fles)
+const NV_VOEDSEL = ['Water', 'Basis', 'Blik en pot', 'Overig voedsel'];
+const NV_TEL = ['pakken', 'pak', 'blikken', 'blik', 'blikken of potten', 'potten', 'pot', 'zakken', 'flessen', 'stuks'];
+function nvVakjes(x){
+  if (x.maanden) return Math.max(1, Math.ceil(nvGetal(x.doel) / 15));               // jerrycans van 15 liter: vuldatum per jerrycan
+  if (!NV_VOEDSEL.includes(x.groep)) return /medicijn|ehbo/i.test(x.naam) ? 3 : 0;  // spullen: alleen medicijnen en EHBO
+  if (NV_TEL.includes(x.eenheid)) return Math.min(24, Math.max(1, Math.ceil(nvGetal(x.doel))));
+  if (x.eenheid === 'liter') return Math.min(8, Math.max(1, Math.ceil(nvGetal(x.doel))));
+  return 4;                                                                          // kg, gram of zonder eenheid
+}
+
 // Printversie: printkop + per groep een tabel om op papier af te vinken
 function vulPrint(){
   const lijst = nood(); if (!lijst.length) return false;
@@ -1362,12 +1378,14 @@ function vulPrint(){
       + rijen.map(x => {
         const s = nvStatus(x), woord = nvPil(x)[1], tht = nvTht(x);
         const datum = tht ? (x.maanden ? 'verversen ' : '') + nvDatum(tht) : (x.maanden ? 'vuldatum invullen' : '');
-        return `<tr><td class="v"><span></span></td><td>${esc(x.naam)}${x.notitie ? `<small>${esc(x.notitie)}</small>` : ''}</td>`
+        const n = nvVakjes(x);
+        return `<tr class="${n ? 'hoofd' : ''}"><td class="v"><span></span></td><td>${esc(x.naam)}${x.notitie ? `<small>${esc(x.notitie)}</small>` : ''}</td>`
           + `<td class="n">${esc(nvTekst(x.aantal || 0))}</td><td class="n">${esc(nvHoeveel(x.doel || 0, x.eenheid))}</td>`
-          + `<td>${esc(datum)}</td><td class="${s === 'compleet' ? '' : 'let'}">${esc(woord)}</td></tr>`;
+          + `<td>${esc(datum)}</td><td class="${s === 'compleet' ? '' : 'let'}">${esc(woord)}</td></tr>`
+          + (n ? `<tr class="vak"><td></td><td colspan="5"><div class="vakjes"><em>${x.maanden ? 'Gevuld op:' : 'Houdbaar tot:'}</em>${'<span>__-__-__</span>'.repeat(n)}</div></td></tr>` : '');
       }).join('') + '</tbody></table>';
   });
-  html += '<p class="voet">Vervangen: het oudste verloopt binnen twee maanden, gebruik het in de keuken en koop nieuw. Water in jerrycans: elke 6 maanden verversen.</p>';
+  html += '<p class="voet">Noteer per blik, pak of fles de houdbaarheidsdatum in een vakje en zet de vroegste datum in de app. Vervangen: het oudste verloopt binnen twee maanden, gebruik het in de keuken en koop nieuw. Water in jerrycans: elke 6 maanden verversen.</p>';
   $('#nv-print').innerHTML = html;
   document.body.classList.add('nv-printen');
   return true;
