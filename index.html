@@ -111,6 +111,8 @@ h2{margin:0;font-family:var(--display);font-weight:700;font-size:22px}
 .nv-groep{font-size:13px;font-weight:600;color:var(--zacht);padding:0 0 6px 4px}
 .nv-kop{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .nv-erbij{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;padding:6px 4px;cursor:pointer}
+.nv-totaal{background:none;border:0;font:inherit;font-weight:500;color:var(--zacht);margin-left:8px;padding:6px 4px;cursor:pointer}
+.nv-totaal.tekort{color:#8A4410}
 .nv-leeg{font-size:14px;color:var(--zacht);padding:12px 14px;border:1px dashed var(--rand);border-radius:14px}
 .nv-sub{font-size:13px;color:var(--zacht)}
 .nv-reken{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--kaart, #fff);font-size:14px}
@@ -1224,9 +1226,6 @@ const NV_START = [
   ['Basis', 'Wraps', 2, 'pakken', '', { inhoud: '6 stuks' }],
   ['Blik en pot', 'Tonijn en sardines', 10, 'blikken'],
   ['Tomaten in blik', 'Tomatenblokjes', 6, 'blikken'],
-  ['Blik en pot', 'Kidneybonen', 2, 'blikken'],
-  ['Blik en pot', 'Bruine bonen', 2, 'blikken'],
-  ['Blik en pot', 'Veldertjes', 2, 'blikken'],
   ['Blik en pot', 'Stoofvlees', 2, 'blikken', '', { inhoud: '425 g' }],
   ['Blik en pot', 'Gehaktballen in jus', 2, 'blikken', '', { inhoud: '420 g' }],
   ['Blik en pot', 'Soep in blik', 2, 'blikken', '', { inhoud: '800 ml' }],
@@ -1260,15 +1259,41 @@ const NV_START = [
 ];
 // Verhoog dit getal als de startlijst verandert: een bestaande noodvoorraad wordt dan één keer bijgewerkt
 // (nodig, categorie en toelichting volgens de startlijst, nieuwe producten erbij; in huis, datums en codes blijven).
-const NV_START_VERSIE = 5;
-const NV_VOEDSEL = ['Water', 'Basis', 'Groenten', 'Tomaten in blik', 'Blik en pot', 'Overig voedsel'];
+const NV_START_VERSIE = 6;
+const NV_VOEDSEL = ['Water', 'Basis', 'Groenten', 'Peulvruchten', 'Tomaten in blik', 'Blik en pot', 'Overig voedsel'];
 // Oude namen van categorieën (een telefoon met een oudere versie kan ze nog gebruiken)
 const NV_OUDE_GROEPEN = { 'Groenten in blik': 'Groenten' };
 const nvGroep = x => { const g = NV_OUDE_GROEPEN[x.groep] || x.groep; return NV_GROEPEN.includes(g) ? g : 'Overig'; };
-const NV_GROEPEN = ['Water', 'Basis', 'Groenten', 'Tomaten in blik', 'Blik en pot', 'Overig voedsel', 'Koken', 'Geld', 'Overige spullen', 'Overig'];
+const NV_GROEPEN = ['Water', 'Basis', 'Groenten', 'Peulvruchten', 'Tomaten in blik', 'Blik en pot', 'Overig voedsel', 'Koken', 'Geld', 'Overige spullen', 'Overig'];
 // Eenheid van de noodvoorraad → eenheid op de boodschappenlijst
 const NV_EENHEID = { kuipjes: 'kuipje', liter: 'l', pakken: 'pak', pak: 'pak', blikken: 'blik', blik: 'blik', 'blikken of potten': 'blik', potten: 'pot', pot: 'pot', zakken: 'zak', flessen: 'fles', kg: 'kg', g: 'g', stuks: 'stuks' };
 
+/* Categorieën met een totaal (Groenten, Peulvruchten): je telt blikken en potten van alles wat erin zit samen.
+   De producten hebben dan geen eigen "nodig". Het totaal staat in de instelling noodvoorraad_categorieen. */
+const NV_TOTAAL_STD = { Groenten: 10, Peulvruchten: 6 };
+const NV_TOTAAL_GROEPEN = Object.keys(NV_TOTAAL_STD);
+function nvCatDoel(g){
+  if (!NV_TOTAAL_GROEPEN.includes(g)) return null;
+  try { const t = JSON.parse(D.inst.noodvoorraad_categorieen || '{}'); if (t && isFinite(parseFloat(t[g])) && t[g] >= 0) return nvRond(+t[g]); } catch {}
+  return NV_TOTAAL_STD[g];
+}
+const nvInTotaal = x => nvCatDoel(nvGroep(x)) !== null;
+const nvCatSom = g => nvRond(nood().filter(x => nvGroep(x) === g).reduce((t, x) => t + nvGetal(x.aantal), 0));
+const nvCatTekort = g => { const d = nvCatDoel(g); return d === null ? 0 : Math.max(0, nvRond(d - nvCatSom(g))); };
+const nvCatNaam = g => g + ' in blik of pot';
+function nvCatZet(g, doel){
+  let t = {}; try { t = JSON.parse(D.inst.noodvoorraad_categorieen || '{}') || {}; } catch {}
+  t[g] = doel;
+  wijzig({ tabel: T.inst, soort: 'upsert', rij: { sleutel: 'noodvoorraad_categorieen', waarde: JSON.stringify(t) } });
+}
+function nvCatNaarLijst(g){
+  const n = nvCatTekort(g); if (!n || nvOpLijst({ naam: nvCatNaam(g) })) return false;
+  wijzig({ tabel: T.items, soort: 'upsert', rij: {
+    id: uuid(), naam: nvCatNaam(g), hoeveelheid: String(n), eenheid: 'blik', notitie: 'Noodvoorraad',
+    categorie_id: D.pmap[norm(nvCatNaam(g))] || null, afgevinkt: false, bron: 'vrij', toegevoegd_door: mijnNaam(), aangemaakt: new Date().toISOString()
+  }});
+  return true;
+}
 function nood(){ try { const k = JSON.parse(D.inst.noodvoorraad || '[]'); return Array.isArray(k) ? k : []; } catch { return []; } }
 function wijzigNood(fn){
   const lijst = nood(); fn(lijst);
@@ -1340,7 +1365,7 @@ function nvEraf(y, n){
   nvSync(y, q);
 }
 function nvZetAantal(y, nieuw){ const d = nvRond(nieuw - nvGetal(y.aantal)); if (d > 0) nvErbij(y, d); else if (d < 0) nvEraf(y, -d); }
-const nvTekort = x => Math.max(0, nvRond(nvGetal(x.doel) - nvInHuisMaat(x)));   // in de eenheid van het product
+const nvTekort = x => nvInTotaal(x) ? 0 : Math.max(0, nvRond(nvGetal(x.doel) - nvInHuisMaat(x)));   // in de eenheid van het product
 // Producten met 'maanden' (water in jerrycans) houden bij wanneer ze gevuld zijn; de houdbaarheid volgt daaruit.
 function nvTht(x){
   if (!x.maanden) return x.tht || '';
@@ -1357,7 +1382,7 @@ function nvStatus(x){
   }
   return nvTekort(x) > 0 ? 'aanvullen' : 'compleet';
 }
-const nvPil = x => { const s = nvStatus(x); return s === 'vervangen' && x.maanden ? ['kr-bijna', 'Verversen'] : NV_PIL[s]; };
+const nvPil = x => { const s = nvStatus(x); if (nvInTotaal(x) && (s === 'compleet' || s === 'aanvullen')) return nvGetal(x.aantal) > 0 ? ['kr-genoeg', 'In huis'] : ['kr-bijna', 'Op']; return s === 'vervangen' && x.maanden ? ['kr-bijna', 'Verversen'] : NV_PIL[s]; };
 const nvDatumTekst = x => { const tht = nvTht(x), s = nvStatus(x); if (!tht) return ''; return (s === 'verlopen' ? (x.maanden ? 'verversen sinds ' : 'verlopen ') : (x.maanden ? 'verversen voor ' : 'tht ')) + nvDatum(tht); };
 const NV_PIL = { compleet: ['kr-genoeg', 'Compleet'], aanvullen: ['kr-bijna', 'Aanvullen'], vervangen: ['kr-bijna', 'Vervangen'], verlopen: ['kr-op', 'Verlopen'] };
 const nvOpLijst = x => D.items.find(i => !i.afgevinkt && norm(i.naam) === norm(x.naam));
@@ -1376,16 +1401,18 @@ function nvSplitsOud(l){
     const x = l[i];
     if (!(nvGetal(x.aantal) > 0) && !Object.keys(x.codes || {}).length) { l.splice(i, 1); return; }
     const st = NV_START.find(r => nieuw.includes(r[1]));
-    Object.assign(x, { groep: st && !/sperzie/i.test(oud) ? st[0] : 'Groenten', doel: 0, notitie: 'verdeel over ' + nieuw.slice(0, -1).join(', ').toLowerCase() + ' en ' + nieuw[nieuw.length - 1].toLowerCase() + ', en verwijder dit daarna' });
+    Object.assign(x, { groep: /kidney/i.test(oud) ? 'Peulvruchten' : st && !/sperzie/i.test(oud) ? st[0] : 'Groenten', doel: 0, notitie: 'verdeel over ' + nieuw.slice(0, -1).join(', ').toLowerCase() + ' en ' + nieuw[nieuw.length - 1].toLowerCase() + ', en verwijder dit daarna' });
     teVerdelen = true;
   });
   return teVerdelen;
 }
 // Versie 4: "Groenten in blik" heet "Groenten" (blik én pot); bietjes en zuurkool horen daar ook bij
 // Nieuw product: in deze categorieën tel je blikken of potten
-const NV_BLIKGROEPEN = ['Groenten', 'Tomaten in blik', 'Blik en pot'];
-function nvNieuwProduct(naam, groep){ return { id: uuid(), groep, naam, doel: 1, eenheid: NV_BLIKGROEPEN.includes(groep) ? 'blikken of potten' : '', aantal: 0, tht: '', notitie: '' }; }
+const NV_BLIKGROEPEN = ['Groenten', 'Peulvruchten', 'Tomaten in blik', 'Blik en pot'];
+function nvNieuwProduct(naam, groep){ return { id: uuid(), groep, naam, doel: NV_TOTAAL_GROEPEN.includes(groep) ? 0 : 1, eenheid: NV_BLIKGROEPEN.includes(groep) ? 'blikken of potten' : '', aantal: 0, tht: '', notitie: '' }; }
 const NV_GROENTE = /bietje|zuurkool|sperzie|rode kool|doperwt|wortel|mais|maïs|champignon|groente/i;
+const NV_PEUL = /\bbonen\b|\bboon\b|kidney|linzen|kikkererwt|veldertjes|peulvrucht/i;
+const NV_GEEN_PEUL = /sperzie|prinsessen|snij/i;
 function nvHernoemGroepen(l){
   l.forEach(y => {
     if (NV_OUDE_GROEPEN[y.groep]) y.groep = NV_OUDE_GROEPEN[y.groep];
@@ -1400,6 +1427,20 @@ function nvGroentenZelf(l){
     if (['sperziebonen', 'rode kool'].includes(norm(y.naam)) && !(nvGetal(y.aantal) > 0) && !Object.keys(y.codes || {}).length) l.splice(i, 1);
   }
 }
+// Versie 6: Peulvruchten is een eigen categorie met een totaal (zoals Groenten). Bonen gaan uit Blik en pot.
+// Lege standaardbonen (kidneybonen, bruine bonen, veldertjes) vervallen; wat je zelf hebt aangemaakt of
+// ingevuld, blijft. In categorieën met een totaal hebben producten geen eigen "nodig" meer.
+function nvPeulvruchten(l){
+  for (let i = l.length - 1; i >= 0; i--) {
+    const y = l[i];
+    if (nvGroep(y) === 'Peulvruchten' || NV_GEEN_PEUL.test(y.naam) || !NV_PEUL.test(y.naam)) continue;
+    if (!['Blik en pot', 'Overig voedsel', 'Overig', 'Groenten', ''].includes(y.groep || '')) continue;
+    const leeg = !(nvGetal(y.aantal) > 0) && !Object.keys(y.codes || {}).length;
+    if (leeg && ['kidneybonen', 'bruine bonen', 'veldertjes'].includes(norm(y.naam))) l.splice(i, 1);
+    else y.groep = 'Peulvruchten';
+  }
+  l.forEach(y => { if (nvInTotaal(y)) y.doel = 0; });
+}
 // Versie 3: medicijnen in weken voorraad in plaats van houdbaarheid
 function nvMedicijnenInWeken(l){
   const st = NV_START.find(r => r[1] === 'Medicijnen');
@@ -1412,9 +1453,9 @@ function nvStartBijwerken(){
   const versie = nvGetal(D.inst.noodvoorraad_versie);
   if (!lijst.length || versie >= NV_START_VERSIE) return;
   if (versie >= 3) {
-    wijzigNood(l => { nvHernoemGroepen(l); nvGroentenZelf(l); });
+    wijzigNood(l => { nvHernoemGroepen(l); nvGroentenZelf(l); nvPeulvruchten(l); });
     wijzig({ tabel: T.inst, soort: 'upsert', rij: { sleutel: 'noodvoorraad_versie', waarde: String(NV_START_VERSIE) } });
-    toast('Noodvoorraad bijgewerkt: Groenten vul je nu zelf, met + Toevoegen');
+    toast('Noodvoorraad bijgewerkt: Groenten en Peulvruchten tellen samen, bonen staan onder Peulvruchten');
     return;
   }
   if (versie >= 2) {
@@ -1435,6 +1476,7 @@ function nvStartBijwerken(){
       });
       const pos = x => { const i = NV_START.findIndex(r => norm(r[1]) === norm(x.naam)); return i < 0 ? 999 : i; };
       l.sort((a, b) => NV_GROEPEN.indexOf(a.groep) - NV_GROEPEN.indexOf(b.groep) || pos(a) - pos(b));
+      nvPeulvruchten(l);
     });
     wijzig({ tabel: T.inst, soort: 'upsert', rij: { sleutel: 'noodvoorraad_versie', waarde: String(NV_START_VERSIE) } });
     toast('Noodvoorraad bijgewerkt: samengestelde producten gesplitst, groenten en tomaten in blik apart, medicijnen in weken, geld als bedrag, inhoud per verpakking' + (teVerdelen ? '. Verdeel wat je al had over de nieuwe producten' : ''));
@@ -1454,6 +1496,7 @@ function nvStartBijwerken(){
     // volgorde van de startlijst aanhouden; eigen producten blijven achteraan in hun groep
     const pos = x => { const i = NV_START.findIndex(r => norm(r[1]) === norm(x.naam)); return i < 0 ? 999 : i; };
     l.sort((a, b) => pos(a) - pos(b));
+    nvPeulvruchten(l);
   });
   wijzig({ tabel: T.inst, soort: 'upsert', rij: { sleutel: 'noodvoorraad_versie', waarde: String(NV_START_VERSIE) } });
   toast('Noodvoorraad bijgewerkt naar de nieuwe lijst' + (nieuw ? ': ' + nieuw + (nieuw === 1 ? ' nieuw product' : ' nieuwe producten') : ''));
@@ -1465,7 +1508,8 @@ function renderNood(){
   const compleet = st.filter(s => s === 'compleet').length, vervangen = st.filter(s => s === 'vervangen').length, verlopen = st.filter(s => s === 'verlopen').length;
   $('#nv-telling').textContent = !lijst.length ? 'Nog niets bijgehouden'
     : [compleet + ' van ' + lijst.length + ' compleet', vervangen ? vervangen + ' vervangen' : '', verlopen ? verlopen + ' verlopen' : ''].filter(Boolean).join(' · ');
-  const ontbreekt = lijst.filter(x => !nvNietKopen(x) && (nvTekort(x) > 0 || ['vervangen', 'verlopen'].includes(nvStatus(x))) && !nvOpLijst(x));
+  const catTeKoop = NV_TOTAAL_GROEPEN.filter(g => nvCatTekort(g) > 0 && !nvOpLijst({ naam: nvCatNaam(g) }));
+  const ontbreekt = lijst.filter(x => !nvNietKopen(x) && (nvTekort(x) > 0 || ['vervangen', 'verlopen'].includes(nvStatus(x))) && !nvOpLijst(x)).concat(catTeKoop);
   $('#nv-alles').hidden = !ontbreekt.length;
   $('#nv-alles').textContent = ontbreekt.length === 1 ? '1 product op de boodschappenlijst zetten' : ontbreekt.length + ' producten op de boodschappenlijst zetten';
   const q = norm($('#nv-zoek').value);
@@ -1475,13 +1519,15 @@ function renderNood(){
     + '<button class="hoofdknop" data-nv-start="1">Startlijst laden</button>';
   NV_GROEPEN.forEach(g => {
     const rijen = zicht.filter(x => nvGroep(x) === g);
-    const leegTonen = g === 'Groenten' && lijst.length && !q;          // Groenten vul je zelf: ook leeg zichtbaar
+    const leegTonen = NV_TOTAAL_GROEPEN.includes(g) && lijst.length && !q;          // Groenten vul je zelf: ook leeg zichtbaar
     if (!rijen.length && !leegTonen) return;
-    const kop = `<div class="nv-groep nv-kop"><span>${esc(g)}</span>${q ? '' : `<button type="button" class="nv-erbij" data-nv-erbij="${esc(g)}" aria-label="Product toevoegen aan ${esc(g)}">+ Toevoegen</button>`}</div>`;
+    const cd = nvCatDoel(g), ct = cd === null ? 0 : nvCatTekort(g);
+    const totaal = cd === null || q ? '' : `<button type="button" class="nv-totaal${ct ? ' tekort' : ''}" data-nv-totaal="${esc(g)}" aria-label="Totaal nodig voor ${esc(g)} aanpassen">${esc(nvTekst(nvCatSom(g)))} van ${esc(nvTekst(cd))}${ct ? ' · tekort ' + esc(nvTekst(ct)) : ' · genoeg'}</button>`;
+    const kop = `<div class="nv-groep nv-kop"><span>${esc(g)}${totaal}</span>${q ? '' : `<button type="button" class="nv-erbij" data-nv-erbij="${esc(g)}" aria-label="Product toevoegen aan ${esc(g)}">+ Toevoegen</button>`}</div>`;
     if (!rijen.length) { html += `<div>${kop}<div class="nv-leeg">Nog niets. Tik op + Toevoegen, bijvoorbeeld voor een pot doperwten.</div></div>`; return; }
     html += `<div>${kop}<div class="groep">${rijen.map(x => {
       const s = nvStatus(x), [kl, woord] = nvPil(x);
-      const delen = nvJaNee(x) ? [nvGetal(x.aantal) > 0 ? 'In huis' : 'Nog niet in huis'] : [nvFactor(x) ? nvHoeveel(nvGetal(x.aantal), nvStuk(x)) + ' (' + nvTotaal(x, nvGetal(x.aantal)) + ') van ' + nvHoeveel(nvGetal(x.doel), x.eenheid)
+      const delen = nvJaNee(x) ? [nvGetal(x.aantal) > 0 ? 'In huis' : 'Nog niet in huis'] : nvInTotaal(x) ? [nvHoeveel(nvGetal(x.aantal), x.eenheid || 'blikken of potten') + (x.inhoud ? ' à ' + x.inhoud : '')] : [nvFactor(x) ? nvHoeveel(nvGetal(x.aantal), nvStuk(x)) + ' (' + nvTotaal(x, nvGetal(x.aantal)) + ') van ' + nvHoeveel(nvGetal(x.doel), x.eenheid)
         : nvTekst(x.aantal || 0) + ' van ' + nvHoeveel(nvGetal(x.doel), x.eenheid) + (x.inhoud && nvMetInhoudVeld(x) ? ' à ' + x.inhoud : '')];
       if (nvDatumTekst(x)) {
         const p = nvHeeftDatum(x) ? nvPartijen(x).filter(r => r.tht && r.n > 0) : [];
@@ -1501,6 +1547,14 @@ function renderNood(){
 $('#nv-zoek').addEventListener('input', renderNood);
 $('#nv-zoek').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('[data-nv-nieuw]'); if (b) b.click(); } });
 $('#nv-lijst').addEventListener('click', e => {
+  const tot = e.target.closest('[data-nv-totaal]');
+  if (tot) {
+    const g = tot.dataset.nvTotaal, nu = nvCatDoel(g);
+    const inv = prompt('Hoeveel blikken of potten heb je in totaal nodig voor ' + g + '?', nvTekst(nu));
+    if (inv === null) return;
+    const n = nvGetal(inv); if (inv.trim() === '' || (n === 0 && !/^\s*0+([.,]0+)?\s*$/.test(inv))) { toast('Vul een getal in'); return; }
+    nvCatZet(g, n); renderNood(); return;
+  }
   const erbij = e.target.closest('[data-nv-erbij]');
   if (erbij) {
     const g = erbij.dataset.nvErbij, invoer = prompt('Wat wil je toevoegen aan ' + g + '?');
@@ -1543,7 +1597,7 @@ function nvNaarLijst(x){
   return true;
 }
 $('#nv-alles').addEventListener('click', () => {
-  let n = 0; nood().forEach(x => { if (nvNaarLijst(x)) n++; });
+  let n = 0; nood().forEach(x => { if (nvNaarLijst(x)) n++; }); NV_TOTAAL_GROEPEN.forEach(g => { if (nvCatNaarLijst(g)) n++; });
   renderNood(); toast(n === 1 ? '1 product op de boodschappenlijst' : n + ' producten op de boodschappenlijst');
 });
 
@@ -1567,7 +1621,7 @@ function vulPrint(){
     + `<p class="stand">${compleet} van ${lijst.length} compleet${vervangen ? ' · ' + vervangen + ' vervangen of verversen' : ''}${verlopen ? ' · ' + verlopen + ' verlopen' : ''}</p>`;
   NV_GROEPEN.forEach(g => {
     const rijen = lijst.filter(x => nvGroep(x) === g); if (!rijen.length) return;
-    html += `<h2>${esc(g)}</h2><table><colgroup><col style="width:20px"><col><col style="width:52px"><col style="width:96px"><col style="width:128px"><col style="width:76px"></colgroup><thead><tr><th></th><th>Product</th><th style="text-align:right">In huis</th><th style="text-align:right">Nodig</th><th>Houdbaar tot</th><th>Status</th></tr></thead><tbody>`
+    html += `<h2>${esc(g)}${nvCatDoel(g) !== null ? ` <small style="font-weight:400">${esc(nvTekst(nvCatSom(g)))} van ${esc(nvTekst(nvCatDoel(g)))} nodig</small>` : ''}</h2><table><colgroup><col style="width:20px"><col><col style="width:52px"><col style="width:96px"><col style="width:128px"><col style="width:76px"></colgroup><thead><tr><th></th><th>Product</th><th style="text-align:right">In huis</th><th style="text-align:right">Nodig</th><th>Houdbaar tot</th><th>Status</th></tr></thead><tbody>`
       + rijen.map(x => {
         const s = nvStatus(x), woord = nvPil(x)[1], tht = nvTht(x);
         const p = nvHeeftDatum(x) ? nvPartijen(x).filter(r => r.tht && r.n > 0) : [];
@@ -1576,7 +1630,7 @@ function vulPrint(){
         const n = nvVakjes(x);
         const klein = [x.inhoud && nvMetInhoudVeld(x) ? 'à ' + x.inhoud : '', x.notitie].filter(Boolean).join(' · ');
         return `<tr class="${n ? 'hoofd' : ''}"><td class="v"><span></span></td><td>${esc(x.naam)}${klein ? `<small>${esc(klein)}</small>` : ''}</td>`
-          + (nvJaNee(x) ? `<td class="n">${nvGetal(x.aantal) > 0 ? 'ja' : 'nee'}</td><td class="n"></td>` : `<td class="n">${esc(nvTekst(x.aantal || 0))}${nvFactor(x) ? `<small>${esc(nvStuk(x))}</small>` : ''}</td><td class="n">${esc(nvHoeveel(x.doel || 0, x.eenheid))}${nvFactor(x) ? `<small>${esc(nvHoeveel(Math.ceil(nvGetal(x.doel) / nvFactor(x) - 1e-9), nvStuk(x)))}</small>` : ''}</td>`)
+          + (nvJaNee(x) ? `<td class="n">${nvGetal(x.aantal) > 0 ? 'ja' : 'nee'}</td><td class="n"></td>` : nvInTotaal(x) ? `<td class="n">${esc(nvTekst(x.aantal || 0))}</td><td class="n"></td>` : `<td class="n">${esc(nvTekst(x.aantal || 0))}${nvFactor(x) ? `<small>${esc(nvStuk(x))}</small>` : ''}</td><td class="n">${esc(nvHoeveel(x.doel || 0, x.eenheid))}${nvFactor(x) ? `<small>${esc(nvHoeveel(Math.ceil(nvGetal(x.doel) / nvFactor(x) - 1e-9), nvStuk(x)))}</small>` : ''}</td>`)
           + `<td>${esc(datum)}</td><td class="${s === 'compleet' ? '' : 'let'}">${esc(woord)}</td></tr>`
           + (n ? `<tr class="vak"><td></td><td colspan="5"><div class="vakjes"><em>${x.maanden ? 'Gevuld op:' : 'Houdbaar tot:'}</em>${'<span>__-__-__</span>'.repeat(n)}</div></td></tr>` : '');
       }).join('') + '</tbody></table>';
@@ -1609,7 +1663,7 @@ function renderNoodBlad(){
   if (document.activeElement !== $('#nv-inhoud-eenheid')) $('#nv-inhoud-eenheid').value = inh ? inh.e : (NV_MATEN[x.eenheid] ? (x.eenheid === 'l' ? 'liter' : x.eenheid) : 'g');
   $('#nv-inhuis-eenheid').textContent = f || (inh && x.eenheid) ? '(' + stuk + ')' : '';
   // Rekenhulp: alleen met een inhoud per stuk
-  const reken = $('#nv-reken'), toon = !!inh && nvMetInhoudVeld(x) && !janee;
+  const reken = $('#nv-reken'), toon = !!inh && nvMetInhoudVeld(x) && !janee && !nvInTotaal(x);
   reken.hidden = !toon; reken.style.display = toon ? 'flex' : 'none';
   if (toon) {
     const a = nvGetal(x.aantal), d = nvGetal(x.doel), tk = nvTekortStuks(x);
@@ -1618,7 +1672,7 @@ function renderNoodBlad(){
       + `<span>Nodig: ${f ? esc(nvMaatTekst(d, x.eenheid === 'l' ? 'liter' : x.eenheid)) + ' = ' + esc(nvHoeveel(nodigStuks, stuk)) : esc(nvHoeveel(d, stuk)) + ' = ' + esc(nvTotaal(x, d))}</span>`
       + (tk > 0 ? `<span class="let">Tekort: ${esc(nvHoeveel(tk, stuk))} (${esc(f ? nvMaatTekst(nvTekort(x), x.eenheid === 'l' ? 'liter' : x.eenheid) : nvTotaal(x, tk))})</span>` : '<span class="ok">Op voorraad</span>');
   }
-  $('#nv-janee-rij').hidden = !janee; $('#nv-inhuis-rij').hidden = janee; $('#nv-doel-rij').hidden = janee;
+  $('#nv-janee-rij').hidden = !janee; $('#nv-inhuis-rij').hidden = janee; $('#nv-doel-rij').hidden = janee || nvInTotaal(x);
   document.querySelectorAll('#nv-janee [data-janee]').forEach(b => b.setAttribute('aria-pressed', String((nvGetal(x.aantal) > 0 ? '1' : '0') === b.dataset.janee)));
   $('#nv-tht-rij').hidden = !x.maanden;
   $('#nv-tht').value = x.gevuld || '';
@@ -1693,7 +1747,7 @@ $('#nv-oplijst').addEventListener('click', () => {
   if (nvNaarLijst(x)) toast(x.naam + ' staat op de boodschappenlijst');
   renderNoodBlad();
 });
-$('#nv-groepen').addEventListener('click', e => { const b = e.target.closest('[data-nv-groep]'); if (b) zetNood('groep', b.dataset.nvGroep); });
+$('#nv-groepen').addEventListener('click', e => { const b = e.target.closest('[data-nv-groep]'); if (b) metNood(y => { y.groep = b.dataset.nvGroep; if (NV_TOTAAL_GROEPEN.includes(y.groep)) { if (nvGetal(y.doel) > 0) y.doelOud = y.doel; y.doel = 0; } else if (!nvGetal(y.doel)) y.doel = nvGetal(y.doelOud) || 1; }); });
 $('#nv-klaar').addEventListener('click', sluitNood);
 $('#nv-sluit').addEventListener('click', sluitNood);
 $('#nv-blad').addEventListener('click', e => { if (e.target.id === 'nv-blad') sluitNood(); });
