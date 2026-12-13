@@ -615,6 +615,7 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
       <div style="flex-grow:1;min-width:0;display:flex;flex-direction:column;gap:2px"><h2 id="nv-titel" style="font-size:24px"></h2><span id="nv-blad-groep" class="nv-sub"></span></div>
       <button class="icoonknop vlak" id="nv-sluit" aria-label="Sluiten"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
+    <div><span class="label">Categorie</span><div class="chips" id="nv-groepen"></div></div>
     <div class="nv-invoer"><span>In huis</span>
       <div class="nv-stap"><button id="nv-min" aria-label="Minder">−</button><input class="nv-getal" id="nv-aantal" type="number" inputmode="decimal" min="0" step="any" aria-label="Aantal in huis"><button id="nv-plus" aria-label="Meer">+</button></div>
     </div>
@@ -629,7 +630,7 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
     <button class="kr-oplijst" id="nv-oplijst" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="nv-oplijst-tekst">Zet op de boodschappenlijst</span></button>
     <div class="kr-melding" id="nv-melding" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Staat op de boodschappenlijst</span></div>
     <button class="hoofdknop" id="nv-klaar">Klaar</button>
-    <button class="tweedeknop gevaar" id="nv-weg">Uit de noodvoorraad halen</button>
+    <button class="tweedeknop gevaar" id="nv-weg">Product van de lijst verwijderen</button>
   </div>
 </div>
 
@@ -1266,7 +1267,9 @@ function renderNood(){
       return `<button class="kr-rij" data-nood="${esc(x.id)}"><span class="kr-naam"><b>${esc(x.naam)}</b><span class="nv-sub">${esc(delen.join(' · '))}</span>${opLijst ? '<span>Staat op de boodschappenlijst</span>' : ''}</span><span class="kr-pil ${kl}">${woord}</span></button>`;
     }).join('')}</div></div>`;
   });
-  if (q && !lijst.some(x => norm(x.naam) === q)) html += `<button class="tekstknop" data-nv-nieuw="1" style="width:100%">“${esc($('#nv-zoek').value.trim())}” toevoegen aan de noodvoorraad</button>`;
+  if (q) NV_START.filter(r => norm(r[1]).includes(q) && !lijst.some(x => norm(x.naam) === norm(r[1])))
+    .forEach(r => { html += `<button class="tekstknop" data-nv-terug="${esc(r[1])}" style="width:100%">“${esc(r[1])}” terugzetten in ${esc(r[0])}</button>`; });
+  if (q && !lijst.some(x => norm(x.naam) === q) && !NV_START.some(r => norm(r[1]) === q)) html += `<button class="tekstknop" data-nv-nieuw="1" style="width:100%">“${esc($('#nv-zoek').value.trim())}” toevoegen aan de noodvoorraad</button>`;
   $('#nv-lijst').innerHTML = html;
 }
 $('#nv-zoek').addEventListener('input', renderNood);
@@ -1276,10 +1279,14 @@ $('#nv-lijst').addEventListener('click', e => {
     wijzigNood(l => { if (l.length) return; NV_START.forEach(([groep, naam, doel, eenheid, notitie, extra]) => l.push({ id: uuid(), groep, naam, doel, eenheid, aantal: 0, tht: '', notitie: notitie || '', ...(extra || {}) })); });
     renderNood(); toast('Startlijst geladen'); return;
   }
-  if (e.target.closest('[data-nv-nieuw]')) {
+  const terug = e.target.closest('[data-nv-terug]');
+  if (terug) { $('#nv-zoek').value = terug.dataset.nvTerug; }
+  if (terug || e.target.closest('[data-nv-nieuw]')) {
     const naam = hoofdletter($('#nv-zoek').value.trim()); if (!naam) return;
-    const id = uuid();
-    wijzigNood(l => l.push({ id, groep: 'Overig', naam, doel: 1, eenheid: '', aantal: 0, tht: '', notitie: '' }));
+    const id = uuid(), st = NV_START.find(r => norm(r[1]) === norm(naam));
+    wijzigNood(l => l.push(st
+      ? { id, groep: st[0], naam: st[1], doel: st[2], eenheid: st[3], aantal: 0, tht: '', notitie: st[4] || '', ...(st[5] || {}) }
+      : { id, groep: 'Overig', naam, doel: 1, eenheid: '', aantal: 0, tht: '', notitie: '' }));
     $('#nv-zoek').value = ''; renderNood(); openNood(id); return;
   }
   const r = e.target.closest('[data-nood]'); if (r) openNood(r.dataset.nood);
@@ -1338,7 +1345,9 @@ function openNood(id){ nvId = id; renderNoodBlad(); $('#nv-blad').classList.add(
 function renderNoodBlad(){
   const x = nood().find(y => y.id === nvId); if (!x) { sluitNood(); return; }
   $('#nv-titel').textContent = x.naam;
-  $('#nv-blad-groep').textContent = [x.groep, x.notitie].filter(Boolean).join(' · ');
+  $('#nv-blad-groep').textContent = x.notitie || '';
+  const groep = NV_GROEPEN.includes(x.groep) ? x.groep : 'Overig';
+  $('#nv-groepen').innerHTML = NV_GROEPEN.map(g => `<button type="button" class="chip${g === groep ? ' aan' : ''}" data-nv-groep="${esc(g)}" aria-pressed="${g === groep}">${esc(g)}</button>`).join('');
   if (document.activeElement !== $('#nv-aantal')) $('#nv-aantal').value = x.aantal || 0;
   if (document.activeElement !== $('#nv-doel')) $('#nv-doel').value = x.doel || 0;
   $('#nv-eenheid').textContent = x.eenheid ? '(' + x.eenheid + ')' : '';
@@ -1379,14 +1388,15 @@ $('#nv-oplijst').addEventListener('click', () => {
   if (nvNaarLijst(x)) toast(x.naam + ' staat op de boodschappenlijst');
   renderNoodBlad();
 });
+$('#nv-groepen').addEventListener('click', e => { const b = e.target.closest('[data-nv-groep]'); if (b) zetNood('groep', b.dataset.nvGroep); });
 $('#nv-klaar').addEventListener('click', sluitNood);
 $('#nv-sluit').addEventListener('click', sluitNood);
 $('#nv-blad').addEventListener('click', e => { if (e.target.id === 'nv-blad') sluitNood(); });
 $('#nv-weg').addEventListener('click', () => {
   const x = nood().find(y => y.id === nvId); if (!x) return;
-  if (!confirm(x.naam + ' uit de noodvoorraad halen?')) return;
+  if (!confirm(x.naam + ' helemaal van je noodvoorraad-lijst verwijderen? Aantal en datum gaan verloren.\n\nIets opgemaakt of gebruikt? Kies dan Annuleren en gebruik de − bij In huis.')) return;
   wijzigNood(l => { const i = l.findIndex(y => y.id === nvId); if (i >= 0) l.splice(i, 1); });
-  toast(x.naam + ' uit de noodvoorraad gehaald'); sluitNood();
+  toast(x.naam + ' van de lijst verwijderd'); sluitNood();
 });
 
 /* ---------- Noodvoorraad scannen ----------
