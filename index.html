@@ -648,6 +648,9 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
     <div class="nv-invoer" id="nv-doel-rij"><span>Nodig <span id="nv-eenheid" class="nv-sub"></span></span>
       <input class="nv-getal" id="nv-doel" type="number" inputmode="decimal" min="0" step="any" aria-label="Aantal nodig">
     </div>
+    <div class="nv-invoer" id="nv-inhoud-rij" hidden><label for="nv-inhoud">Inhoud per verpakking</label>
+      <input class="nv-getal" id="nv-inhoud" type="text" placeholder="bijv. 500 g" autocomplete="off" style="width:120px;font-size:16px">
+    </div>
     <div id="nv-partijen-blok" hidden style="display:flex;flex-direction:column;gap:8px">
       <span class="label" style="margin-bottom:0">Houdbaar tot</span>
       <div id="nv-partijen" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -1201,31 +1204,31 @@ const NV_WAARSCHUW_VERVERS = 14;   // water in jerrycans: twee weken van tevoren
 const NV_START = [
   ['Water', 'Water in jerrycans', 60, 'liter', '4 jerrycans van 15 liter, maximaal 6 maanden bewaren', { maanden: 6 }],
   ['Water', 'Water in pakken', 36, 'liter'],
-  ['Basis', 'Gewone rijst', 5, 'pakken', '500 g per pak'],
-  ['Basis', 'Gewone pasta of spaghetti', 5, 'pakken', '500 g per pak'],
+  ['Basis', 'Gewone rijst', 5, 'pakken', '', { inhoud: '500 g' }],
+  ['Basis', 'Gewone pasta of spaghetti', 5, 'pakken', '', { inhoud: '500 g' }],
   ['Basis', 'Aardappelpuree', 2, 'pakken'],
-  ['Basis', 'Havermout', 3, 'pakken', '500 g per pak'],
-  ['Basis', 'Knäckebröd', 6, 'pakken', '25 stuks per pak'],
+  ['Basis', 'Havermout', 3, 'pakken', '', { inhoud: '500 g' }],
+  ['Basis', 'Knäckebröd', 6, 'pakken', '', { inhoud: '25 stuks' }],
   ['Basis', 'Crackers en beschuit', 9, 'pakken', '8 à 9 pakken samen'],
-  ['Basis', 'Wraps', 2, 'pakken', '6 per pak'],
+  ['Basis', 'Wraps', 2, 'pakken', '', { inhoud: '6 stuks' }],
   ['Blik en pot', 'Tonijn en sardines', 10, 'blikken'],
   ['Blik en pot', 'Sperziebonen, rode kool, tomatenblokjes', 16, 'blikken of potten'],
   ['Blik en pot', 'Kidneybonen, bruine bonen, veldertjes', 6, 'blikken', '2 van elk'],
-  ['Blik en pot', 'Stoofvlees', 2, 'blikken', '425 g per blik'],
-  ['Blik en pot', 'Gehaktballen in jus', 2, 'blikken', '420 g per blik'],
-  ['Blik en pot', 'Soep in blik', 2, 'blikken', '800 ml per blik'],
+  ['Blik en pot', 'Stoofvlees', 2, 'blikken', '', { inhoud: '425 g' }],
+  ['Blik en pot', 'Gehaktballen in jus', 2, 'blikken', '', { inhoud: '420 g' }],
+  ['Blik en pot', 'Soep in blik', 2, 'blikken', '', { inhoud: '800 ml' }],
   ['Overig voedsel', 'Houdbare melk', 8, 'liter'],
   ['Overig voedsel', 'Ongezouten noten', 1.4, 'kg'],
   ['Overig voedsel', 'Gedroogd fruit', 600, 'g'],
   ['Overig voedsel', 'Olie', 1, 'liter'],
   ['Overig voedsel', 'Pindakaas', 1, 'kg', 'ongeveer'],
   ['Overig voedsel', 'Halvarine, jam, appelstroop, ontbijtkoek', 1, ''],
-  ['Koken', 'Gasbusjes', 6, 'stuks', '230 g, 5 à 6 stuks'],
+  ['Koken', 'Gasbusjes', 6, 'stuks', '5 à 6 stuks', { inhoud: '230 g' }],
   ['Koken', 'Aanstekers of lucifers', 1, ''],
   ['Koken', 'Handmatige blikopener', 1, ''],
   ['Koken', 'Percolator', 1, ''],
   ['Koken', 'Handmatige koffiemolen', 1, ''],
-  ['Geld', 'Contant geld', 1, '', 'ca. €190 per volwassene en €80 per kind'],
+  ['Geld', 'Contant geld', 540, 'euro', 'ca. €190 per volwassene en €80 per kind (2 volwassenen en 2 kinderen)'],
   ['Overige spullen', 'Radio op batterijen of opwindbaar', 1, ''],
   ['Overige spullen', 'Zaklamp met reservebatterijen', 1, ''],
   ['Overige spullen', 'Powerbank', 1, ''],
@@ -1241,7 +1244,7 @@ const NV_START = [
 ];
 // Verhoog dit getal als de startlijst verandert: een bestaande noodvoorraad wordt dan één keer bijgewerkt
 // (nodig, categorie en toelichting volgens de startlijst, nieuwe producten erbij; in huis, datums en codes blijven).
-const NV_START_VERSIE = 2;
+const NV_START_VERSIE = 3;
 const NV_GROEPEN = ['Water', 'Basis', 'Blik en pot', 'Overig voedsel', 'Koken', 'Geld', 'Overige spullen', 'Overig'];
 // Eenheid van de noodvoorraad → eenheid op de boodschappenlijst
 const NV_EENHEID = { liter: 'l', pakken: 'pak', pak: 'pak', blikken: 'blik', blik: 'blik', 'blikken of potten': 'blik', potten: 'pot', pot: 'pot', zakken: 'zak', flessen: 'fles', kg: 'kg', g: 'g', stuks: 'stuks' };
@@ -1261,6 +1264,8 @@ const nvDagenTot = tht => Math.round((new Date(tht + 'T00:00:00') - nvVandaag())
 const nvDatum = tht => new Date(tht + 'T00:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
 // Soorten producten: met houdbaarheid per partij, alleen tellen, of alleen "in huis / nog niet"
 const nvHeeftDatum = x => !x.maanden && (['Water', 'Basis', 'Blik en pot', 'Overig voedsel'].includes(x.groep) || /medicijn|ehbo/i.test(x.naam));
+const nvMetInhoud = x => !x.maanden && ['pakken', 'pak', 'blikken', 'blik', 'blikken of potten', 'potten', 'pot', 'zakken', 'flessen', 'stuks'].includes(x.eenheid);
+const nvStap = x => x.eenheid === 'euro' ? 10 : 1;
 const nvJaNee = x => !x.maanden && !x.eenheid && nvGetal(x.doel) <= 1 && !nvHeeftDatum(x);
 // Partijen: [{ tht: 'JJJJ-MM-DD' of '' (zonder datum), n }], oudste eerst. aantal en tht (de oudste) worden bijgehouden.
 function nvPartijen(x){
@@ -1308,7 +1313,21 @@ const NV_PIL = { compleet: ['kr-genoeg', 'Compleet'], aanvullen: ['kr-bijna', 'A
 const nvOpLijst = x => D.items.find(i => !i.afgevinkt && norm(i.naam) === norm(x.naam));
 function nvStartBijwerken(){
   const lijst = nood();
-  if (!lijst.length || nvGetal(D.inst.noodvoorraad_versie) >= NV_START_VERSIE) return;
+  const versie = nvGetal(D.inst.noodvoorraad_versie);
+  if (!lijst.length || versie >= NV_START_VERSIE) return;
+  if (versie >= 2) {
+    // Versie 3: contant geld als bedrag, inhoud per verpakking (oude toelichting als "500 g per pak" vervalt)
+    const OUDE_NOTITIES = ['500 g per pak', '25 stuks per pak', '6 per pak', '425 g per blik', '420 g per blik', '800 ml per blik', '230 g, 5 à 6 stuks', 'ca. €190 per volwassene en €80 per kind'];
+    wijzigNood(l => NV_START.forEach(([groep, naam, doel, eenheid, notitie, extra]) => {
+      const x = l.find(y => norm(y.naam) === norm(naam)); if (!x) return;
+      if (naam === 'Contant geld' && x.eenheid !== 'euro') Object.assign(x, { doel, eenheid, notitie, aantal: 0 });
+      if (extra && extra.inhoud && !x.inhoud) x.inhoud = extra.inhoud;
+      if (OUDE_NOTITIES.includes(x.notitie)) x.notitie = notitie || '';
+    }));
+    wijzig({ tabel: T.inst, soort: 'upsert', rij: { sleutel: 'noodvoorraad_versie', waarde: String(NV_START_VERSIE) } });
+    toast('Noodvoorraad bijgewerkt: contant geld als bedrag, inhoud per verpakking');
+    return;
+  }
   let nieuw = 0;
   wijzigNood(l => {
     NV_START.forEach(([groep, naam, doel, eenheid, notitie, extra]) => {
@@ -1330,7 +1349,7 @@ function renderNood(){
   const compleet = st.filter(s => s === 'compleet').length, vervangen = st.filter(s => s === 'vervangen').length, verlopen = st.filter(s => s === 'verlopen').length;
   $('#nv-telling').textContent = !lijst.length ? 'Nog niets bijgehouden'
     : [compleet + ' van ' + lijst.length + ' compleet', vervangen ? vervangen + ' vervangen' : '', verlopen ? verlopen + ' verlopen' : ''].filter(Boolean).join(' · ');
-  const ontbreekt = lijst.filter(x => !x.maanden && (nvTekort(x) > 0 || ['vervangen', 'verlopen'].includes(nvStatus(x))) && !nvOpLijst(x));
+  const ontbreekt = lijst.filter(x => !x.maanden && x.groep !== 'Geld' && (nvTekort(x) > 0 || ['vervangen', 'verlopen'].includes(nvStatus(x))) && !nvOpLijst(x));
   $('#nv-alles').hidden = !ontbreekt.length;
   $('#nv-alles').textContent = ontbreekt.length === 1 ? '1 product op de boodschappenlijst zetten' : ontbreekt.length + ' producten op de boodschappenlijst zetten';
   const q = norm($('#nv-zoek').value);
@@ -1343,7 +1362,7 @@ function renderNood(){
     if (!rijen.length) return;
     html += `<div><div class="nv-groep">${esc(g)}</div><div class="groep">${rijen.map(x => {
       const s = nvStatus(x), [kl, woord] = nvPil(x);
-      const delen = nvJaNee(x) ? [nvGetal(x.aantal) > 0 ? 'In huis' : 'Nog niet in huis'] : [nvTekst(x.aantal || 0) + ' van ' + nvTekst(x.doel || 0) + (x.eenheid ? ' ' + x.eenheid : '')];
+      const delen = nvJaNee(x) ? [nvGetal(x.aantal) > 0 ? 'In huis' : 'Nog niet in huis'] : [nvTekst(x.aantal || 0) + ' van ' + nvTekst(x.doel || 0) + (x.eenheid ? ' ' + x.eenheid : '') + (x.inhoud && nvMetInhoud(x) ? ' à ' + x.inhoud : '')];
       if (nvDatumTekst(x)) {
         const p = nvHeeftDatum(x) ? nvPartijen(x).filter(r => r.tht && r.n > 0) : [];
         delen.push(nvDatumTekst(x) + (p.length > 1 ? ' (' + nvTekst(p[0].n) + '×)' : ''));
@@ -1382,7 +1401,7 @@ $('#nv-lijst').addEventListener('click', e => {
 
 // Op de boodschappenlijst: precies wat ontbreekt, of bij vervangen: wat er verloopt (minstens 1)
 function nvNaarLijst(x){
-  if (x.maanden || nvOpLijst(x)) return false;
+  if (x.maanden || x.groep === 'Geld' || nvOpLijst(x)) return false;
   const s = nvStatus(x);
   let n = nvTekort(x);
   if (!n && (s === 'vervangen' || s === 'verlopen')) n = 1;
@@ -1427,7 +1446,8 @@ function vulPrint(){
         const datum = p.length > 1 ? p.slice(0, 3).map(r => nvTekst(r.n) + '× ' + nvDatum(r.tht)).join(', ') + (p.length > 3 ? ', …' : '')
           : tht ? (x.maanden ? 'verversen ' : '') + nvDatum(tht) : (x.maanden ? 'vuldatum invullen' : '');
         const n = nvVakjes(x);
-        return `<tr class="${n ? 'hoofd' : ''}"><td class="v"><span></span></td><td>${esc(x.naam)}${x.notitie ? `<small>${esc(x.notitie)}</small>` : ''}</td>`
+        const klein = [x.inhoud && nvMetInhoud(x) ? 'à ' + x.inhoud : '', x.notitie].filter(Boolean).join(' · ');
+        return `<tr class="${n ? 'hoofd' : ''}"><td class="v"><span></span></td><td>${esc(x.naam)}${klein ? `<small>${esc(klein)}</small>` : ''}</td>`
           + (nvJaNee(x) ? `<td class="n">${nvGetal(x.aantal) > 0 ? 'ja' : 'nee'}</td><td class="n"></td>` : `<td class="n">${esc(nvTekst(x.aantal || 0))}</td><td class="n">${esc(nvHoeveel(x.doel || 0, x.eenheid))}</td>`)
           + `<td>${esc(datum)}</td><td class="${s === 'compleet' ? '' : 'let'}">${esc(woord)}</td></tr>`
           + (n ? `<tr class="vak"><td></td><td colspan="5"><div class="vakjes"><em>${x.maanden ? 'Gevuld op:' : 'Houdbaar tot:'}</em>${'<span>__-__-__</span>'.repeat(n)}</div></td></tr>` : '');
@@ -1455,6 +1475,8 @@ function renderNoodBlad(){
   if (document.activeElement !== $('#nv-doel')) $('#nv-doel').value = x.doel || 0;
   $('#nv-eenheid').textContent = x.eenheid ? '(' + x.eenheid + ')' : '';
   const janee = nvJaNee(x), datums = nvHeeftDatum(x);
+  $('#nv-inhoud-rij').hidden = !nvMetInhoud(x);
+  if (document.activeElement !== $('#nv-inhoud')) $('#nv-inhoud').value = x.inhoud || '';
   $('#nv-janee-rij').hidden = !janee; $('#nv-inhuis-rij').hidden = janee; $('#nv-doel-rij').hidden = janee;
   document.querySelectorAll('#nv-janee [data-janee]').forEach(b => b.setAttribute('aria-pressed', String((nvGetal(x.aantal) > 0 ? '1' : '0') === b.dataset.janee)));
   $('#nv-tht-rij').hidden = !x.maanden;
@@ -1487,8 +1509,9 @@ function renderNoodBlad(){
 function sluitNood(){ nvId = null; $('#nv-blad').classList.remove('open'); if (huidig === 'nood') renderNood(); }
 function zetNood(veld, waarde){ wijzigNood(l => { const x = l.find(y => y.id === nvId); if (x) x[veld] = waarde; }); renderNoodBlad(); }
 function metNood(fn){ wijzigNood(l => { const y = l.find(z => z.id === nvId); if (y) fn(y); }); renderNoodBlad(); }
-$('#nv-min').addEventListener('click', () => { $('#nv-aantal').blur(); metNood(y => nvEraf(y, 1)); });
-$('#nv-plus').addEventListener('click', () => { $('#nv-aantal').blur(); metNood(y => nvErbij(y, 1)); });
+$('#nv-min').addEventListener('click', () => { $('#nv-aantal').blur(); metNood(y => nvEraf(y, nvStap(y))); });
+$('#nv-plus').addEventListener('click', () => { $('#nv-aantal').blur(); metNood(y => nvErbij(y, nvStap(y))); });
+$('#nv-inhoud').addEventListener('change', e => metNood(y => { y.inhoud = e.target.value.trim(); }));
 $('#nv-aantal').addEventListener('change', e => metNood(y => nvZetAantal(y, nvGetal(e.target.value))));
 $('#nv-janee').addEventListener('click', e => { const b = e.target.closest('[data-janee]'); if (b) metNood(y => { y.aantal = b.dataset.janee === '1' ? 1 : 0; }); });
 // Partijen: datum wijzigen, één erbij (eerst uit "zonder datum"), één eraf
@@ -1624,6 +1647,7 @@ $('#nvk-form').addEventListener('submit', e => {
   const id = $('#nvk-product').value, x = nood().find(y => y.id === id); if (!x || !nvkCode) return;
   let per = 1;
   if (nvMeetbaar(x)) { per = nvGetal($('#nvk-per').value); if (!per) { $('#nvk-per').focus(); toast('Vul in hoeveel ' + x.eenheid + ' erin zit'); return; } }
+  if (nvMetInhoud(x) && !x.inhoud && nvkInhoud) wijzigNood(l => { const y = l.find(z => z.id === x.id); if (y) y.inhoud = nvkInhoud.replace(/\s+/g, ' ').trim(); });
   nvGeteld(x.id, nvkCode, per);
   sluitKoppel();
 });
