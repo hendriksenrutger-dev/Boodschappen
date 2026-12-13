@@ -718,6 +718,10 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
     </div>
     <div><label class="label" for="nvk-product">Product in je noodvoorraad</label>
       <select class="veld" id="nvk-product" required style="height:50px"></select></div>
+    <div id="nvk-nieuw-blok" hidden style="display:none;flex-direction:column;gap:12px">
+      <div><label class="label" for="nvk-naam">Hoe heet het in je noodvoorraad?</label><input class="veld" id="nvk-naam" style="font-size:18px;font-weight:500" placeholder="bijv. Pot doperwten"></div>
+      <div><span class="label">In welke categorie?</span><div class="chips" id="nvk-groepen"></div></div>
+    </div>
     <div class="nv-invoer" id="nvk-per-blok" hidden><span>Inhoud per verpakking <span class="nv-sub" id="nvk-eenheid"></span></span>
       <input class="nv-getal" id="nvk-per" type="number" inputmode="decimal" min="0" step="any" aria-label="Inhoud per verpakking"></div>
     <p style="margin:0;font-size:13px;line-height:1.5;color:var(--zacht)">De app onthoudt dit. Scan je deze verpakking nog eens, dan telt hij meteen mee.</p>
@@ -1739,15 +1743,16 @@ function nvLijktOp(tekst){
   return nood().map(x => ({ x, score: woordjes(x.naam).filter(y => w.some(z => nvZelfdeWoord(y, z))).length }))
     .filter(r => r.score > 0).sort((a, b) => b.score - a.score).slice(0, 5).map(r => r.x);
 }
-let nvkCode = null, nvkInhoud = '';
+let nvkCode = null, nvkInhoud = '', nvkNaam = '', nvkGroep = 'Groenten';
 async function openKoppel(code){
   scanPauze = true; $('#scan').classList.add('pauze'); nvkCode = code; nvkInhoud = '';
   $('#nvk-titel').textContent = 'Nieuwe verpakking'; $('#nvk-gevonden').textContent = 'Product opzoeken…';
   const lijst = nood();
-  $('#nvk-product').innerHTML = '<option value="">Kies een product…</option>' + NV_GROEPEN.map(g => {
+  $('#nvk-product').innerHTML = '<option value="">Kies een product…</option><option value="__nieuw">+ Nieuw product toevoegen…</option>' + NV_GROEPEN.map(g => {
     const rijen = lijst.filter(x => nvGroep(x) === g); if (!rijen.length) return '';
     return `<optgroup label="${esc(g)}">${rijen.map(x => `<option value="${esc(x.id)}">${esc(x.naam)}</option>`).join('')}</optgroup>`;
   }).join('');
+  nvkNaam = ''; nvkGroep = 'Groenten'; $('#nvk-naam').value = '';
   $('#nvk-voorstel-blok').hidden = true; nvkKies('');
   $('#nv-koppel').classList.add('open');
   let gevonden = '', naam = (D.codes || {})[code] || '';
@@ -1760,7 +1765,7 @@ async function openKoppel(code){
       ['product_name', 'product_name_nl', 'generic_name_nl', 'brands', 'quantity'].forEach(k => { if (p[k]) p[k] = ontsleutel(p[k]); });
       const pn = (p.product_name_nl || p.product_name || p.generic_name_nl || '').trim();
       gevonden = [p.brands ? p.brands.split(',')[0].trim() : '', pn, p.quantity || ''].filter(Boolean).join(' ');
-      naam = naam || pn || p.generic_name_nl || ''; nvkInhoud = p.quantity || '';
+      naam = naam || pn || p.generic_name_nl || ''; nvkInhoud = p.quantity || ''; nvkNaam = pn || naam;
     }
   } catch {}
   if (nvkCode !== code) return;                              // intussen gesloten of andere code
@@ -1770,9 +1775,17 @@ async function openKoppel(code){
   $('#nvk-voorstel-blok').hidden = !voorstel.length;
   $('#nvk-voorstel').innerHTML = voorstel.map(x => `<button type="button" class="chip" data-nvk="${esc(x.id)}">${esc(x.naam)}</button>`).join('');
   if (voorstel.length === 1) nvkKies(voorstel[0].id);
+  else if (!voorstel.length) { nvkGroep = NV_GROENTE.test(naam + ' ' + gevonden) ? 'Groenten' : 'Overig voedsel'; nvkKies('__nieuw'); }   // niets gevonden dat past: nieuw product
 }
+function nvkGroepen(){
+  $('#nvk-groepen').innerHTML = NV_GROEPEN.filter(g => g !== 'Geld').map(g => `<button type="button" class="chip${g === nvkGroep ? ' aan' : ''}" data-nvk-groep="${esc(g)}" aria-pressed="${g === nvkGroep}">${esc(g)}</button>`).join('');
+}
+$('#nvk-groepen').addEventListener('click', e => { const b = e.target.closest('[data-nvk-groep]'); if (b) { nvkGroep = b.dataset.nvkGroep; nvkGroepen(); } });
 function nvkKies(id){
   $('#nvk-product').value = id || '';
+  const nieuw = id === '__nieuw', nb = $('#nvk-nieuw-blok');
+  nb.hidden = !nieuw; nb.style.display = nieuw ? 'flex' : 'none';
+  if (nieuw) { if (!$('#nvk-naam').value) $('#nvk-naam').value = hoofdletter((nvkNaam || '').trim()); nvkGroepen(); }
   document.querySelectorAll('#nvk-voorstel [data-nvk]').forEach(b => { const aan = b.dataset.nvk === id; b.classList.toggle('aan', aan); b.setAttribute('aria-pressed', String(aan)); });
   const x = nood().find(y => y.id === id);
   $('#nvk-per-blok').hidden = !(x && nvMeetbaar(x));
@@ -1787,7 +1800,15 @@ $('#nvk-product').addEventListener('change', e => nvkKies(e.target.value));
 $('#nvk-annuleer').addEventListener('click', sluitKoppel);
 $('#nvk-form').addEventListener('submit', e => {
   e.preventDefault();
-  const id = $('#nvk-product').value, x = nood().find(y => y.id === id); if (!x || !nvkCode) return;
+  let id = $('#nvk-product').value;
+  if (id === '__nieuw') {                                    // nieuw product in de gekozen categorie
+    const naam = hoofdletter($('#nvk-naam').value.trim());
+    if (!naam) { $('#nvk-naam').focus(); toast('Geef het product een naam'); return; }
+    const bestaand = nood().find(y => norm(y.naam) === norm(naam));
+    if (bestaand) { if (nvGroep(bestaand) !== nvkGroep) wijzigNood(l => { const y = l.find(z => z.id === bestaand.id); if (y) y.groep = nvkGroep; }); id = bestaand.id; }
+    else { const n = nvNieuwProduct(naam, nvkGroep); wijzigNood(l => l.push(n)); id = n.id; }
+  }
+  const x = nood().find(y => y.id === id); if (!x || !nvkCode) return;
   let per = 1;
   if (nvMeetbaar(x)) { per = nvGetal($('#nvk-per').value); if (!per) { $('#nvk-per').focus(); toast('Vul in hoeveel ' + x.eenheid + ' erin zit'); return; } }
   if (nvMetInhoud(x) && !x.inhoud && nvkInhoud) wijzigNood(l => { const y = l.find(z => z.id === x.id); if (y) y.inhoud = nvkInhoud.replace(/\s+/g, ' ').trim(); });
