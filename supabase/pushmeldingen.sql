@@ -49,6 +49,7 @@ select cron.schedule('noodvoorraad-push', '0 7 * * *', $$
     url := 'https://kegpsbtlfnqxrwiaeovc.supabase.co/functions/v1/noodvoorraad-push',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
+      'apikey', 'sb_publishable_4afcXICjvnZHcjxruVoMRA_PKFBp1hp',
       'x-cron-geheim', coalesce((select waarde from public.push_sleutels where naam = 'cron'), '')
     ),
     body := '{}'::jsonb

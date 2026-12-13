@@ -1532,7 +1532,7 @@ async function renderPush(){
 async function pushAan(){
   if ((await Notification.requestPermission()) !== 'granted') { toast('Geen toestemming voor meldingen'); renderPush(); return; }
   let sleutel = '';
-  try { const r = await fetch(PUSH_URL + '?sleutel=1'); if (r.ok) sleutel = (await r.json()).publicKey || ''; } catch {}
+  try { const r = await fetch(PUSH_URL + '?sleutel=1', { headers: { apikey: SUPABASE_ANON_KEY } }); if (r.ok) sleutel = (await r.json()).publicKey || ''; } catch {}
   if (!sleutel) { toast('De meldingsdienst is nog niet ingesteld in Supabase'); return; }
   try {
     const reg = await navigator.serviceWorker.ready;
@@ -1553,7 +1553,7 @@ async function pushUit(){
 }
 async function pushTest(){
   try {
-    const r = await fetch(PUSH_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await token() }, body: '{"test":true}' });
+    const r = await fetch(PUSH_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + await token() }, body: '{"test":true}' });
     const j = await r.json().catch(() => ({}));
     toast(r.ok ? (j.verstuurd ? 'Testmelding verstuurd' : 'Geen telefoon aangemeld') : 'Testmelding mislukt');
   } catch { toast('Testmelding mislukt'); }
