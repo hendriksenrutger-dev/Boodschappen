@@ -166,7 +166,7 @@ h2{margin:0;font-family:var(--display);font-weight:700;font-size:22px}
 .scan-rij .n{flex-grow:1;font-size:16px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .scan-rij .c{font-size:13px;color:rgba(255,255,255,.75);white-space:nowrap}
 #scan-klaar{height:54px;border-radius:16px;border:none;background:#fff;color:#1C1B19;font-size:16px;font-weight:600;margin-top:4px}
-#scan-nieuw{z-index:45}
+#scan-nieuw,#nv-koppel{z-index:45}
 .scan-gevonden{font-size:14px;color:var(--zacht);line-height:1.4}
 .scan-bron{font-size:13px;font-weight:600;color:var(--recept)}
 .spraak-kop{display:flex;align-items:center;gap:16px}
@@ -505,9 +505,12 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
       <h1 style="font-size:34px">Noodvoorraad</h1>
       <span style="font-size:14px;color:var(--zacht)" id="nv-telling"></span>
     </div>
-    <div><label for="nv-zoek" class="sr">Zoek een product</label><input class="veld" id="nv-zoek" placeholder="Zoek of voeg toe" autocomplete="off" style="height:50px"></div>
+    <div style="display:flex;gap:10px">
+      <div style="flex-grow:1;min-width:0"><label for="nv-zoek" class="sr">Zoek een product</label><input class="veld" id="nv-zoek" placeholder="Zoek of voeg toe" autocomplete="off" style="height:50px"></div>
+      <button class="hoofdknop" id="nv-scan" style="width:auto;height:50px;padding:0 16px;display:flex;align-items:center;gap:8px;font-size:15px;flex-shrink:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h2.5l1.5-2h4l1.5 2H18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Scannen</button>
+    </div>
     <button class="kr-oplijst" id="nv-alles" hidden></button>
-    <p style="margin:0;font-size:13px;line-height:1.5;color:var(--zacht)">Tik op een product om aantal en houdbaarheid bij te werken. Verloopt het oudste binnen twee maanden, gebruik het dan gewoon in de keuken en koop vervanging.</p>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:var(--zacht)">Tik op een product om aantal en houdbaarheid bij te werken, of scan wat je in huis haalt. Verloopt het oudste binnen twee maanden, gebruik het dan gewoon in de keuken en koop vervanging.</p>
     <div id="nv-lijst" style="display:flex;flex-direction:column;gap:16px"></div>
   </div>
 </section>
@@ -612,6 +615,7 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
       <div style="flex-grow:1;min-width:0;display:flex;flex-direction:column;gap:2px"><h2 id="nv-titel" style="font-size:24px"></h2><span id="nv-blad-groep" class="nv-sub"></span></div>
       <button class="icoonknop vlak" id="nv-sluit" aria-label="Sluiten"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
+    <div><span class="label">Categorie</span><div class="chips" id="nv-groepen"></div></div>
     <div class="nv-invoer"><span>In huis</span>
       <div class="nv-stap"><button id="nv-min" aria-label="Minder">−</button><input class="nv-getal" id="nv-aantal" type="number" inputmode="decimal" min="0" step="any" aria-label="Aantal in huis"><button id="nv-plus" aria-label="Meer">+</button></div>
     </div>
@@ -626,7 +630,7 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
     <button class="kr-oplijst" id="nv-oplijst" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="nv-oplijst-tekst">Zet op de boodschappenlijst</span></button>
     <div class="kr-melding" id="nv-melding" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Staat op de boodschappenlijst</span></div>
     <button class="hoofdknop" id="nv-klaar">Klaar</button>
-    <button class="tweedeknop gevaar" id="nv-weg">Uit de noodvoorraad halen</button>
+    <button class="tweedeknop gevaar" id="nv-weg">Product van de lijst verwijderen</button>
   </div>
 </div>
 
@@ -648,7 +652,7 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
   <div class="kader"><div class="scanlijn"></div></div>
   <p class="scan-tip" id="scan-tip">Richt op de streepjescode</p>
   <div class="scan-top">
-    <span id="scan-modus" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="4" rx="1"/><path d="M6 7h12v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9 12h6M9 15.5h6"/></svg>Potjes toevoegen</span>
+    <span id="scan-modus" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="4" rx="1"/><path d="M6 7h12v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9 12h6M9 15.5h6"/></svg><span id="scan-modus-tekst">Potjes toevoegen</span></span>
     <button class="scan-knop" id="scan-sluit" aria-label="Sluiten"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <button class="scan-knop" id="scan-lamp" aria-label="Zaklamp" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2h8l-1 6H9z"/><path d="M9 8l-1 4v8a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-8l-1-4"/></svg></button>
   </div>
@@ -657,6 +661,27 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
     <div id="scan-recent" style="display:flex;flex-direction:column;gap:8px"></div>
     <button id="scan-klaar">Klaar</button>
   </div>
+</div>
+
+<!-- SCANNEN: NIEUWE VERPAKKING VOOR DE NOODVOORRAAD -->
+<div class="blad-achter" id="nv-koppel" role="dialog" aria-modal="true" aria-labelledby="nvk-titel">
+  <form class="blad" id="nvk-form" autocomplete="off">
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <span class="scan-bron" id="nvk-titel">Nieuwe verpakking</span>
+      <span class="scan-gevonden" id="nvk-gevonden"></span>
+    </div>
+    <div id="nvk-voorstel-blok" hidden>
+      <span class="label">Bij welk product hoort dit?</span>
+      <div class="chips" id="nvk-voorstel"></div>
+    </div>
+    <div><label class="label" for="nvk-product">Product in je noodvoorraad</label>
+      <select class="veld" id="nvk-product" required style="height:50px"></select></div>
+    <div class="nv-invoer" id="nvk-per-blok" hidden><span>Inhoud per verpakking <span class="nv-sub" id="nvk-eenheid"></span></span>
+      <input class="nv-getal" id="nvk-per" type="number" inputmode="decimal" min="0" step="any" aria-label="Inhoud per verpakking"></div>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:var(--zacht)">De app onthoudt dit. Scan je deze verpakking nog eens, dan telt hij meteen mee.</p>
+    <button class="hoofdknop" type="submit">Tellen</button>
+    <button class="tweedeknop" type="button" id="nvk-annuleer">Annuleren</button>
+  </form>
 </div>
 
 <!-- SCANNEN: NIEUW PRODUCT -->
@@ -1242,7 +1267,9 @@ function renderNood(){
       return `<button class="kr-rij" data-nood="${esc(x.id)}"><span class="kr-naam"><b>${esc(x.naam)}</b><span class="nv-sub">${esc(delen.join(' · '))}</span>${opLijst ? '<span>Staat op de boodschappenlijst</span>' : ''}</span><span class="kr-pil ${kl}">${woord}</span></button>`;
     }).join('')}</div></div>`;
   });
-  if (q && !lijst.some(x => norm(x.naam) === q)) html += `<button class="tekstknop" data-nv-nieuw="1" style="width:100%">“${esc($('#nv-zoek').value.trim())}” toevoegen aan de noodvoorraad</button>`;
+  if (q) NV_START.filter(r => norm(r[1]).includes(q) && !lijst.some(x => norm(x.naam) === norm(r[1])))
+    .forEach(r => { html += `<button class="tekstknop" data-nv-terug="${esc(r[1])}" style="width:100%">“${esc(r[1])}” terugzetten in ${esc(r[0])}</button>`; });
+  if (q && !lijst.some(x => norm(x.naam) === q) && !NV_START.some(r => norm(r[1]) === q)) html += `<button class="tekstknop" data-nv-nieuw="1" style="width:100%">“${esc($('#nv-zoek').value.trim())}” toevoegen aan de noodvoorraad</button>`;
   $('#nv-lijst').innerHTML = html;
 }
 $('#nv-zoek').addEventListener('input', renderNood);
@@ -1252,10 +1279,14 @@ $('#nv-lijst').addEventListener('click', e => {
     wijzigNood(l => { if (l.length) return; NV_START.forEach(([groep, naam, doel, eenheid, notitie, extra]) => l.push({ id: uuid(), groep, naam, doel, eenheid, aantal: 0, tht: '', notitie: notitie || '', ...(extra || {}) })); });
     renderNood(); toast('Startlijst geladen'); return;
   }
-  if (e.target.closest('[data-nv-nieuw]')) {
+  const terug = e.target.closest('[data-nv-terug]');
+  if (terug) { $('#nv-zoek').value = terug.dataset.nvTerug; }
+  if (terug || e.target.closest('[data-nv-nieuw]')) {
     const naam = hoofdletter($('#nv-zoek').value.trim()); if (!naam) return;
-    const id = uuid();
-    wijzigNood(l => l.push({ id, groep: 'Overig', naam, doel: 1, eenheid: '', aantal: 0, tht: '', notitie: '' }));
+    const id = uuid(), st = NV_START.find(r => norm(r[1]) === norm(naam));
+    wijzigNood(l => l.push(st
+      ? { id, groep: st[0], naam: st[1], doel: st[2], eenheid: st[3], aantal: 0, tht: '', notitie: st[4] || '', ...(st[5] || {}) }
+      : { id, groep: 'Overig', naam, doel: 1, eenheid: '', aantal: 0, tht: '', notitie: '' }));
     $('#nv-zoek').value = ''; renderNood(); openNood(id); return;
   }
   const r = e.target.closest('[data-nood]'); if (r) openNood(r.dataset.nood);
@@ -1314,7 +1345,9 @@ function openNood(id){ nvId = id; renderNoodBlad(); $('#nv-blad').classList.add(
 function renderNoodBlad(){
   const x = nood().find(y => y.id === nvId); if (!x) { sluitNood(); return; }
   $('#nv-titel').textContent = x.naam;
-  $('#nv-blad-groep').textContent = [x.groep, x.notitie].filter(Boolean).join(' · ');
+  $('#nv-blad-groep').textContent = x.notitie || '';
+  const groep = NV_GROEPEN.includes(x.groep) ? x.groep : 'Overig';
+  $('#nv-groepen').innerHTML = NV_GROEPEN.map(g => `<button type="button" class="chip${g === groep ? ' aan' : ''}" data-nv-groep="${esc(g)}" aria-pressed="${g === groep}">${esc(g)}</button>`).join('');
   if (document.activeElement !== $('#nv-aantal')) $('#nv-aantal').value = x.aantal || 0;
   if (document.activeElement !== $('#nv-doel')) $('#nv-doel').value = x.doel || 0;
   $('#nv-eenheid').textContent = x.eenheid ? '(' + x.eenheid + ')' : '';
@@ -1355,14 +1388,109 @@ $('#nv-oplijst').addEventListener('click', () => {
   if (nvNaarLijst(x)) toast(x.naam + ' staat op de boodschappenlijst');
   renderNoodBlad();
 });
+$('#nv-groepen').addEventListener('click', e => { const b = e.target.closest('[data-nv-groep]'); if (b) zetNood('groep', b.dataset.nvGroep); });
 $('#nv-klaar').addEventListener('click', sluitNood);
 $('#nv-sluit').addEventListener('click', sluitNood);
 $('#nv-blad').addEventListener('click', e => { if (e.target.id === 'nv-blad') sluitNood(); });
 $('#nv-weg').addEventListener('click', () => {
   const x = nood().find(y => y.id === nvId); if (!x) return;
-  if (!confirm(x.naam + ' uit de noodvoorraad halen?')) return;
+  if (!confirm(x.naam + ' helemaal van je noodvoorraad-lijst verwijderen? Aantal en datum gaan verloren.\n\nIets opgemaakt of gebruikt? Kies dan Annuleren en gebruik de − bij In huis.')) return;
   wijzigNood(l => { const i = l.findIndex(y => y.id === nvId); if (i >= 0) l.splice(i, 1); });
-  toast(x.naam + ' uit de noodvoorraad gehaald'); sluitNood();
+  toast(x.naam + ' van de lijst verwijderd'); sluitNood();
+});
+
+/* ---------- Noodvoorraad scannen ----------
+   Elke gescande verpakking telt mee bij het product waar de code aan gekoppeld is.
+   Per product: codes = { '<ean>': <inhoud per verpakking in de eenheid van het product> }. */
+const NV_MAAT = { liter: { l: 1, liter: 1, cl: 0.01, ml: 0.001 }, kg: { kg: 1, g: 0.001, gr: 0.001, gram: 0.001 }, g: { g: 1, gr: 1, gram: 1, kg: 1000 } };
+const nvMeetbaar = x => !!NV_MAAT[x.eenheid];
+// "6 x 1,5 l" → 9 (liter); "500 g" → 0,5 (kg). Geen of onbekende maat: null.
+function nvInhoud(tekst, eenheid){
+  const tabel = NV_MAAT[eenheid]; if (!tabel || !tekst) return null;
+  const m = String(tekst).toLowerCase().replace(',', '.').match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|gram|gr|g|liter|l|cl|ml)\b/);
+  if (!m || tabel[m[3]] == null) return null;
+  return Math.round((m[1] ? +m[1] : 1) * parseFloat(m[2]) * tabel[m[3]] * 1000) / 1000;
+}
+const nvMetCode = code => nood().find(x => x.codes && Object.prototype.hasOwnProperty.call(x.codes, code)) || null;
+function nvGeteld(id, code, per){
+  let info = '', naam = '';
+  wijzigNood(l => {
+    const y = l.find(z => z.id === id); if (!y) return;
+    y.codes = y.codes || {};
+    if (code) { if (per != null) y.codes[code] = per; else if (y.codes[code] == null) y.codes[code] = 1; }
+    const erbij = nvGetal(code ? y.codes[code] : per) || 1;
+    if (!(y.aantal > 0) && !y.maanden) y.tht = '';    // wat er nu ligt is net gekocht: datum opnieuw invullen
+    y.aantal = Math.round((nvGetal(y.aantal) + erbij) * 100) / 100;
+    naam = y.naam; info = 'nu ' + nvTekst(y.aantal) + ' van ' + nvHoeveel(y.doel || 0, y.eenheid);
+  });
+  if (naam) { scanToegevoegd.push({ naam, info }); renderScanRecent(); }
+}
+function nvCode(code){
+  const x = nvMetCode(code) || (code.length === 13 && code[0] === '0' ? nvMetCode(code.slice(1)) : null);
+  if (x) { nvGeteld(x.id, x.codes[code] != null ? code : code.slice(1)); return; }
+  openKoppel(code);
+}
+// Welke producten lijken op de gevonden naam? Gedeelde woorden van 3+ letters, langste eerst.
+// Zelfde woord, of alleen een meervoud/verkleining verschil (rijst/rijsten, blik/blikken); 4+ letters.
+const nvZelfdeWoord = (a, b) => a.length >= 4 && b.length >= 4 && (a === b || ((a.startsWith(b) || b.startsWith(a)) && Math.abs(a.length - b.length) <= 2));
+function nvLijktOp(tekst){
+  const w = woordjes(tekst || ''); if (!w.length) return [];
+  return nood().map(x => ({ x, score: woordjes(x.naam).filter(y => w.some(z => nvZelfdeWoord(y, z))).length }))
+    .filter(r => r.score > 0).sort((a, b) => b.score - a.score).slice(0, 5).map(r => r.x);
+}
+let nvkCode = null, nvkInhoud = '';
+async function openKoppel(code){
+  scanPauze = true; $('#scan').classList.add('pauze'); nvkCode = code; nvkInhoud = '';
+  $('#nvk-titel').textContent = 'Nieuwe verpakking'; $('#nvk-gevonden').textContent = 'Product opzoeken…';
+  const lijst = nood();
+  $('#nvk-product').innerHTML = '<option value="">Kies een product…</option>' + NV_GROEPEN.map(g => {
+    const rijen = lijst.filter(x => (NV_GROEPEN.includes(x.groep) ? x.groep : 'Overig') === g); if (!rijen.length) return '';
+    return `<optgroup label="${esc(g)}">${rijen.map(x => `<option value="${esc(x.id)}">${esc(x.naam)}</option>`).join('')}</optgroup>`;
+  }).join('');
+  $('#nvk-voorstel-blok').hidden = true; nvkKies('');
+  $('#nv-koppel').classList.add('open');
+  let gevonden = '', naam = (D.codes || {})[code] || '';
+  try {
+    const ctrl = new AbortController(); setTimeout(() => ctrl.abort(), 5000);
+    const r = await fetch('https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json?fields=product_name,product_name_nl,generic_name_nl,brands,quantity', { signal: ctrl.signal });
+    const j = await r.json();
+    if (j && j.status === 1 && j.product) {
+      const p = j.product;
+      ['product_name', 'product_name_nl', 'generic_name_nl', 'brands', 'quantity'].forEach(k => { if (p[k]) p[k] = ontsleutel(p[k]); });
+      const pn = (p.product_name_nl || p.product_name || p.generic_name_nl || '').trim();
+      gevonden = [p.brands ? p.brands.split(',')[0].trim() : '', pn, p.quantity || ''].filter(Boolean).join(' ');
+      naam = naam || pn || p.generic_name_nl || ''; nvkInhoud = p.quantity || '';
+    }
+  } catch {}
+  if (nvkCode !== code) return;                              // intussen gesloten of andere code
+  $('#nvk-titel').textContent = gevonden ? 'Nieuwe verpakking · gevonden in Open Food Facts' : 'Nieuwe verpakking · niet gevonden';
+  $('#nvk-gevonden').textContent = gevonden || (naam ? naam : 'Kies hieronder bij welk product uit je noodvoorraad dit hoort.');
+  const voorstel = nvLijktOp(naam + ' ' + gevonden);
+  $('#nvk-voorstel-blok').hidden = !voorstel.length;
+  $('#nvk-voorstel').innerHTML = voorstel.map(x => `<button type="button" class="chip" data-nvk="${esc(x.id)}">${esc(x.naam)}</button>`).join('');
+  if (voorstel.length === 1) nvkKies(voorstel[0].id);
+}
+function nvkKies(id){
+  $('#nvk-product').value = id || '';
+  document.querySelectorAll('#nvk-voorstel [data-nvk]').forEach(b => { const aan = b.dataset.nvk === id; b.classList.toggle('aan', aan); b.setAttribute('aria-pressed', String(aan)); });
+  const x = nood().find(y => y.id === id);
+  $('#nvk-per-blok').hidden = !(x && nvMeetbaar(x));
+  if (x && nvMeetbaar(x)) { $('#nvk-eenheid').textContent = '(' + x.eenheid + ')'; const v = nvInhoud(nvkInhoud, x.eenheid); $('#nvk-per').value = v != null ? v : ''; }
+}
+function sluitKoppel(){
+  nvkCode = null; $('#nv-koppel').classList.remove('open');
+  scanPauze = false; $('#scan').classList.remove('pauze'); scanLaatste.t = Date.now();
+}
+$('#nvk-voorstel').addEventListener('click', e => { const b = e.target.closest('[data-nvk]'); if (b) nvkKies(b.dataset.nvk); });
+$('#nvk-product').addEventListener('change', e => nvkKies(e.target.value));
+$('#nvk-annuleer').addEventListener('click', sluitKoppel);
+$('#nvk-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = $('#nvk-product').value, x = nood().find(y => y.id === id); if (!x || !nvkCode) return;
+  let per = 1;
+  if (nvMeetbaar(x)) { per = nvGetal($('#nvk-per').value); if (!per) { $('#nvk-per').focus(); toast('Vul in hoeveel ' + x.eenheid + ' erin zit'); return; } }
+  nvGeteld(x.id, nvkCode, per);
+  sluitKoppel();
 });
 
 // In de winkel afgevinkt: de noodvoorraad is weer aangevuld
@@ -1612,11 +1740,12 @@ function scanPiep(){
 let scanModus = 'lijst';
 function renderScanRecent(){
   $('#scan-recent-kop').hidden = !scanToegevoegd.length;
-  $('#scan-recent-kop').textContent = scanModus === 'kruiden' ? 'Net geteld' : 'Net toegevoegd';
+  $('#scan-recent-kop').textContent = scanModus === 'lijst' ? 'Net toegevoegd' : 'Net geteld';
   $('#scan-recent').innerHTML = scanToegevoegd.slice(-3).reverse().map(it =>
     `<div class="scan-rij"><span class="bol"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span><span class="n">${esc(it.naam)}</span><span class="c">${esc(it.info || catNaam(it.cat))}</span></div>`).join('');
   const n = scanToegevoegd.length;
-  $('#scan-klaar').textContent = !n ? 'Klaar' : (scanModus === 'kruiden' ? 'Klaar, ' + n + (n === 1 ? ' potje' : ' potjes') + ' geteld' : 'Klaar, ' + n + ' op de lijst');
+  $('#scan-klaar').textContent = !n ? 'Klaar' : (scanModus === 'kruiden' ? 'Klaar, ' + n + (n === 1 ? ' potje' : ' potjes') + ' geteld'
+    : scanModus === 'nood' ? 'Klaar, ' + n + (n === 1 ? ' verpakking' : ' verpakkingen') + ' geteld' : 'Klaar, ' + n + ' op de lijst');
 }
 // Hoofdcamera kiezen: op veel Android-telefoons geeft "achtercamera" de groothoeklens, die dichtbij niet scherpstelt
 const VOORKEUR_CAM = 'bs_scan_camera';
@@ -1661,8 +1790,9 @@ async function tikScherp(){
   } catch {}
 }
 async function startScan(modus){
-  scanModus = modus === 'kruiden' ? 'kruiden' : 'lijst';
-  $('#scan-modus').hidden = scanModus !== 'kruiden';
+  scanModus = modus === 'kruiden' || modus === 'nood' ? modus : 'lijst';
+  $('#scan-modus').hidden = scanModus === 'lijst';
+  $('#scan-modus-tekst').textContent = scanModus === 'nood' ? 'Noodvoorraad tellen' : 'Potjes toevoegen';
   if (codesTabelOk === false) toast('Let op: gescande producten worden nog niet onthouden. Draai supabase-scannen.sql in Supabase.');
   scanToegevoegd = []; scanPauze = false; scanLaatste = { code: '', t: 0 };
   $('#scan').classList.add('open'); $('#scan').classList.remove('pauze');
@@ -1699,7 +1829,7 @@ function stopScan(){
   clearTimeout(scanTimer); scanTimer = null;
   if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
   $('#scan-video').srcObject = null;
-  $('#scan').classList.remove('open'); $('#scan-nieuw').classList.remove('open');
+  $('#scan').classList.remove('open'); $('#scan-nieuw').classList.remove('open'); $('#nv-koppel').classList.remove('open'); nvkCode = null;
   $('#scan-lamp').setAttribute('aria-pressed', 'false');
 }
 function scanToevoegen(naam, cat){
@@ -1718,6 +1848,7 @@ function geldigeCode(code){
 }
 function verwerkCode(code){
   const codes = D.codes || {};
+  if (scanModus === 'nood') { nvCode(code); return; }
   if (scanModus === 'kruiden') { const k = kruidMetCode(code); if (k) { kruidGeteld(k.naam, code); return; } }
   const bekend = codes[code] || (code.length === 13 && code[0] === '0' ? codes[code.slice(1)] : null);
   if (bekend) { if (scanModus === 'kruiden') kruidGeteld(bekend, code); else scanToevoegen(bekend); return; }
@@ -1848,12 +1979,13 @@ $('#sn-form').addEventListener('submit', e => {
 
 $('#cam').addEventListener('click', () => startScan('lijst'));
 $('#kr-scan').addEventListener('click', () => startScan('kruiden'));
+$('#nv-scan').addEventListener('click', () => { if (!nood().length) { toast('Laad eerst de startlijst'); return; } startScan('nood'); });
 $('#scan-sluit').addEventListener('click', stopScan);
 $('#scan-video').addEventListener('click', tikScherp);
 document.querySelector('#scan .kader').addEventListener('click', tikScherp);
 $('#scan-klaar').addEventListener('click', () => {
   const n = scanToegevoegd.length, m = scanModus; stopScan();
-  if (n) toast(m === 'kruiden' ? (n === 1 ? '1 potje geteld' : n + ' potjes geteld') : (n === 1 ? '1 item op de lijst' : n + ' items op de lijst'));
+  if (n) toast(m === 'kruiden' ? (n === 1 ? '1 potje geteld' : n + ' potjes geteld') : m === 'nood' ? (n === 1 ? '1 verpakking geteld' : n + ' verpakkingen geteld') : (n === 1 ? '1 item op de lijst' : n + ' items op de lijst'));
   render();
 });
 $('#scan-lamp').addEventListener('click', async () => {
