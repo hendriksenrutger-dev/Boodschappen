@@ -1,6 +1,6 @@
 // Boodschappen service worker
 // - De app zelf (index.html): altijd eerst het netwerk, zodat je de nieuwste versie krijgt.
-//   Geen antwoord binnen 3 seconden (slecht bereik in de winkel)? Dan de bewaarde versie.
+//   Geen antwoord binnen 3 seconden (slecht bereik in de winkel) of een foutpagina? Dan de bewaarde versie.
 // - Overige bestanden (iconen, lettertypen, bibliotheken): uit de cache, op de achtergrond ververst.
 // - Ruimt alleen eigen caches op (voorvoegsel 'boodschappen-'), nooit die van Cucina of andere apps.
 // Je hoeft dit bestand NIET aan te passen bij een nieuwe versie van index.html.
@@ -54,7 +54,10 @@ self.addEventListener('fetch', e => {
         return res;
       });
       try {
-        return await metTijdslimiet(netwerk, 3000);
+        const res = await metTijdslimiet(netwerk, 3000);
+        if (res.ok) return res;
+        // Foutpagina van de server (bijv. een storing bij GitHub Pages): liever de bewaarde app
+        return (await cache.match(APP)) || res;
       } catch {
         const bewaard = await cache.match(APP);
         if (bewaard) return bewaard;
