@@ -119,6 +119,13 @@ h2{margin:0;font-family:var(--display);font-weight:700;font-size:22px}
 .nv-datum{height:44px;border-radius:12px;border:1.5px solid var(--rand);background:var(--kaart);font:inherit;font-size:16px;padding:0 10px;color:var(--inkt)}
 .nv-uitleg{font-size:14px;line-height:1.5;padding:12px 14px;border-radius:14px;background:#FBEBD9;color:#8A4410}
 .nv-uitleg.rood{background:#F5DEDA;color:#9B2C1F}
+.nv-push{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--kaart)}
+.nv-push .tekst{flex-grow:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.nv-push .tekst b{font-size:15px;font-weight:600}
+.nv-push .tekst span{font-size:13px;color:var(--zacht);line-height:1.4}
+.nv-push .knoppen{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.nv-push button{height:40px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:600;border:1.5px solid var(--accent);background:var(--kaart);color:var(--accent)}
+.nv-push button.vol{background:var(--accent);color:#fff}
 #nv-print{display:none}
 @media print{
   @page{size:A4;margin:14mm 12mm}
@@ -511,6 +518,11 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
     </div>
     <button class="kr-oplijst" id="nv-alles" hidden></button>
     <p style="margin:0;font-size:13px;line-height:1.5;color:var(--zacht)">Tik op een product om aantal en houdbaarheid bij te werken, of scan wat je in huis haalt. Verloopt het oudste binnen twee maanden, gebruik het dan gewoon in de keuken en koop vervanging.</p>
+    <div class="nv-push" id="nv-push" hidden>
+      <span style="width:36px;height:36px;border-radius:12px;background:var(--accent-licht);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+      <div class="tekst"><b>Meldingen op je telefoon</b><span id="nv-push-tekst"></span></div>
+      <div class="knoppen" id="nv-push-knoppen"></div>
+    </div>
     <div id="nv-lijst" style="display:flex;flex-direction:column;gap:16px"></div>
   </div>
 </section>
@@ -970,7 +982,7 @@ function naar(scherm){
   if (scherm === 'toevoegen') { resetToevoegen(); }
   if (scherm === 'kaart') { kaartInvoer = false; }
   if (scherm === 'kruiden') { $('#kr-zoek').value = ''; }
-  if (scherm === 'nood') { $('#nv-zoek').value = ''; }
+  if (scherm === 'nood') { $('#nv-zoek').value = ''; renderPush(); }
   render();
 }
 function toonLogin(){
@@ -1492,6 +1504,82 @@ $('#nvk-form').addEventListener('submit', e => {
   nvGeteld(x.id, nvkCode, per);
   sluitKoppel();
 });
+
+/* ---------- Pushmeldingen ----------
+   De functie noodvoorraad-push in Supabase controleert elke ochtend de voorraad en stuurt
+   een melding als er iets verloopt, ververst of aangevuld moet worden (zie supabase/pushmeldingen.sql). */
+const PUSH_URL = SUPABASE_URL + '/functions/v1/noodvoorraad-push';
+const pushKan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function b64NaarBytes(b64){
+  const s = (b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(s); return Uint8Array.from(bin, c => c.charCodeAt(0));
+}
+async function pushAbonnement(){ try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch { return null; } }
+async function renderPush(){
+  const blok = $('#nv-push'), tk = $('#nv-push-tekst'), kn = $('#nv-push-knoppen');
+  blok.hidden = false;
+  if (!pushKan()) { tk.textContent = 'Werkt niet in deze browser. Installeer de app op je beginscherm.'; kn.innerHTML = ''; return; }
+  if (Notification.permission === 'denied') { tk.textContent = 'Geblokkeerd. Zet meldingen voor Boodschappen aan in de instellingen van je telefoon.'; kn.innerHTML = ''; return; }
+  const sub = await pushAbonnement();
+  if (sub) {
+    tk.textContent = 'Aan. Elke ochtend als er iets te doen is.';
+    kn.innerHTML = '<button type="button" data-push="test">Test</button><button type="button" data-push="uit">Uit</button>';
+  } else {
+    tk.textContent = 'Krijg een melding als iets verloopt, ververst of aangevuld moet worden.';
+    kn.innerHTML = '<button type="button" class="vol" data-push="aan">Aanzetten</button>';
+  }
+}
+async function pushAan(){
+  if ((await Notification.requestPermission()) !== 'granted') { toast('Geen toestemming voor meldingen'); renderPush(); return; }
+  let sleutel = '';
+  try { const r = await fetch(PUSH_URL + '?sleutel=1', { headers: { apikey: SUPABASE_ANON_KEY } }); if (r.ok) sleutel = (await r.json()).publicKey || ''; } catch {}
+  if (!sleutel) { toast('De meldingsdienst is nog niet ingesteld in Supabase'); return; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64NaarBytes(sleutel) });
+    const j = sub.toJSON();
+    await api('POST', 'push_abonnementen?on_conflict=endpoint', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, 'resolution=merge-duplicates,return=minimal');
+    toast('Meldingen staan aan');
+  } catch (e) { toast('Aanzetten mislukt' + (e && e.status ? ' (' + e.status + ')' : '')); }
+  renderPush();
+}
+async function pushUit(){
+  const sub = await pushAbonnement();
+  if (sub) {
+    try { await api('DELETE', 'push_abonnementen?endpoint=eq.' + encodeURIComponent(sub.endpoint)); } catch {}
+    try { await sub.unsubscribe(); } catch {}
+  }
+  toast('Meldingen staan uit'); renderPush();
+}
+async function pushTest(){
+  try {
+    const r = await fetch(PUSH_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + await token() }, body: '{"test":true}' });
+    const j = await r.json().catch(() => ({}));
+    toast(r.ok ? (j.verstuurd ? 'Testmelding verstuurd' : 'Geen telefoon aangemeld') : 'Testmelding mislukt');
+  } catch { toast('Testmelding mislukt'); }
+}
+$('#nv-push-knoppen').addEventListener('click', e => {
+  const b = e.target.closest('[data-push]'); if (!b) return;
+  b.disabled = true;
+  ({ aan: pushAan, uit: pushUit, test: pushTest })[b.dataset.push]().finally(() => { b.disabled = false; });
+});
+
+// Een knop in een melding opent de app met ?nood=<actie>&id=<product>
+function noodActie(actie, id){
+  const x = id ? nood().find(y => y.id === id) : null;
+  if (actie === 'ververst' && x) {
+    const d = nvVandaag(), vandaag = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    wijzigNood(l => { const y = l.find(z => z.id === id); if (y) { y.gevuld = vandaag; if (nvGetal(y.aantal) < nvGetal(y.doel)) y.aantal = y.doel; } });
+    toast(x.naam + ': ververst');
+  } else if (actie === 'oplijst' && x) {
+    toast(nvNaarLijst(x) ? x.naam + ' staat op de boodschappenlijst' : x.naam + ' stond al op de lijst');
+  } else if (actie === 'alles') {
+    let n = 0; nood().forEach(y => { if (nvNaarLijst(y)) n++; });
+    toast(n === 1 ? '1 product op de boodschappenlijst' : n + ' producten op de boodschappenlijst');
+  }
+  if (huidig === 'nood') renderNood();
+  if (actie === 'open' && x) openNood(x.id);
+}
 
 // In de winkel afgevinkt: de noodvoorraad is weer aangevuld
 function noodGekocht(item){
@@ -2316,12 +2404,16 @@ setTimeout(() => verbergSplash(), 2500);                                        
 
 function start(){
   if (!leesSessie()) { verbergSplash(true); toonLogin(); return; }
-  const scherm = new URLSearchParams(location.search).get('scherm');
-  naar(['kaart', 'toevoegen', 'volgorde'].includes(scherm) ? scherm : 'lijst');
+  const zoek = new URLSearchParams(location.search), scherm = zoek.get('scherm');
+  const noodAct = zoek.get('nood'), noodId = zoek.get('id');
+  naar(noodAct ? 'nood' : ['kaart', 'toevoegen', 'volgorde'].includes(scherm) ? scherm : 'lijst');
   if (location.search) history.replaceState(null, '', location.pathname);
   schermAan(); verwerk(); startRealtime();
-  const ahCheck = scherm === 'kaart' ? Promise.resolve(false) : bijDeAH();
-  Promise.all([laadAlles().catch(() => {}), ahCheck]).then(([, bijAH]) => { if (bijAH) toonWaarschuwing(); else verbergSplash(); });
+  const ahCheck = scherm === 'kaart' || noodAct ? Promise.resolve(false) : bijDeAH();
+  Promise.all([laadAlles().catch(() => {}), ahCheck]).then(([, bijAH]) => {
+    if (bijAH && !noodAct) toonWaarschuwing(); else verbergSplash();
+    if (noodAct) noodActie(noodAct, noodId);
+  });
 }
 start();
 
