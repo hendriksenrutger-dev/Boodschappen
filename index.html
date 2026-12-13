@@ -117,6 +117,12 @@ h2{margin:0;font-family:var(--display);font-weight:700;font-size:22px}
 .nv-stap{display:flex;align-items:center;gap:8px}
 .nv-stap button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--rand);background:var(--kaart);font-size:22px;color:var(--inkt)}
 .nv-datum{height:44px;border-radius:12px;border:1.5px solid var(--rand);background:var(--kaart);font:inherit;font-size:16px;padding:0 10px;color:var(--inkt)}
+#nv-blad .blad>*{flex-shrink:0}
+#nv-oplijst{height:auto;min-height:52px;padding:8px 14px;text-align:center}
+.nv-partij{display:flex;align-items:center;gap:8px}
+.nv-partij .nv-datum{flex-grow:1;min-width:0}
+.nv-partij .nv-stap button{width:40px;height:40px}
+.nv-partij .n{min-width:28px;text-align:center;font-size:16px;font-variant-numeric:tabular-nums}
 .nv-uitleg{font-size:14px;line-height:1.5;padding:12px 14px;border-radius:14px;background:#FBEBD9;color:#8A4410}
 .nv-uitleg.rood{background:#F5DEDA;color:#9B2C1F}
 .nv-push{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--kaart)}
@@ -633,13 +639,22 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
       <button class="icoonknop vlak" id="nv-sluit" aria-label="Sluiten"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div><span class="label">Categorie</span><div class="chips" id="nv-groepen"></div></div>
-    <div class="nv-invoer"><span>In huis</span>
+    <div id="nv-janee-rij" hidden><span class="label">In huis?</span>
+      <div class="kr-standen" id="nv-janee"><button type="button" class="kr-op" data-janee="0">Nog niet</button><button type="button" class="kr-genoeg" data-janee="1">In huis</button></div>
+    </div>
+    <div class="nv-invoer" id="nv-inhuis-rij"><span>In huis</span>
       <div class="nv-stap"><button id="nv-min" aria-label="Minder">−</button><input class="nv-getal" id="nv-aantal" type="number" inputmode="decimal" min="0" step="any" aria-label="Aantal in huis"><button id="nv-plus" aria-label="Meer">+</button></div>
     </div>
-    <div class="nv-invoer"><span>Nodig <span id="nv-eenheid" class="nv-sub"></span></span>
+    <div class="nv-invoer" id="nv-doel-rij"><span>Nodig <span id="nv-eenheid" class="nv-sub"></span></span>
       <input class="nv-getal" id="nv-doel" type="number" inputmode="decimal" min="0" step="any" aria-label="Aantal nodig">
     </div>
-    <div class="nv-invoer"><span id="nv-tht-label">Oudste houdbaar tot</span>
+    <div id="nv-partijen-blok" hidden style="display:flex;flex-direction:column;gap:8px">
+      <span class="label" style="margin-bottom:0">Houdbaar tot</span>
+      <div id="nv-partijen" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div class="nv-invoer"><label for="nv-partij-nieuw" style="font-size:15px;font-weight:500">Datum toevoegen</label><input class="nv-datum" id="nv-partij-nieuw" type="date"></div>
+      <span class="nv-sub">Op de − bij In huis haal je er één van de oudste datum af.</span>
+    </div>
+    <div class="nv-invoer" id="nv-tht-rij"><span id="nv-tht-label">Gevuld op</span>
       <input class="nv-datum" id="nv-tht" type="date" aria-labelledby="nv-tht-label">
     </div>
     <button class="kr-oplijst" id="nv-ververst" hidden>Vandaag ververst</button>
@@ -1244,6 +1259,32 @@ const nvHoeveel = (n, eenheid) => nvTekst(n) + (eenheid ? ' ' + (n === 1 && NV_E
 const nvVandaag = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 const nvDagenTot = tht => Math.round((new Date(tht + 'T00:00:00') - nvVandaag()) / 864e5);
 const nvDatum = tht => new Date(tht + 'T00:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
+// Soorten producten: met houdbaarheid per partij, alleen tellen, of alleen "in huis / nog niet"
+const nvHeeftDatum = x => !x.maanden && (['Water', 'Basis', 'Blik en pot', 'Overig voedsel'].includes(x.groep) || /medicijn|ehbo/i.test(x.naam));
+const nvJaNee = x => !x.maanden && !x.eenheid && nvGetal(x.doel) <= 1 && !nvHeeftDatum(x);
+// Partijen: [{ tht: 'JJJJ-MM-DD' of '' (zonder datum), n }], oudste eerst. aantal en tht (de oudste) worden bijgehouden.
+function nvPartijen(x){
+  if (Array.isArray(x.partijen)) return x.partijen.map(r => ({ tht: r.tht || '', n: nvGetal(r.n) }));
+  const a = nvGetal(x.aantal); return a > 0 ? [{ tht: x.tht || '', n: a }] : [];
+}
+const nvRond = n => Math.round(n * 100) / 100;
+function nvSync(y, p){
+  const m = [];
+  p.filter(r => r.n > 0).forEach(r => { const z = m.find(q => q.tht === r.tht); if (z) z.n = nvRond(z.n + r.n); else m.push({ tht: r.tht, n: nvRond(r.n) }); });
+  m.sort((a, b) => (a.tht || '9999') < (b.tht || '9999') ? -1 : (a.tht || '9999') > (b.tht || '9999') ? 1 : 0);
+  y.partijen = m; y.aantal = nvRond(m.reduce((t, r) => t + r.n, 0)); y.tht = (m.find(r => r.tht) || {}).tht || '';
+}
+function nvErbij(y, n, tht){
+  if (!nvHeeftDatum(y)) { y.aantal = nvRond(nvGetal(y.aantal) + n); return; }
+  const p = nvPartijen(y); p.push({ tht: tht || '', n }); nvSync(y, p);
+}
+function nvEraf(y, n){
+  if (!nvHeeftDatum(y)) { y.aantal = Math.max(0, nvRond(nvGetal(y.aantal) - n)); return; }
+  const p = nvPartijen(y); nvSync(y, p); const q = y.partijen;          // oudste datum eerst, zonder datum als laatste
+  let rest = n; for (const r of q) { const af = Math.min(r.n, rest); r.n = nvRond(r.n - af); rest = nvRond(rest - af); if (rest <= 0) break; }
+  nvSync(y, q);
+}
+function nvZetAantal(y, nieuw){ const d = nvRond(nieuw - nvGetal(y.aantal)); if (d > 0) nvErbij(y, d); else if (d < 0) nvEraf(y, -d); }
 const nvTekort = x => Math.max(0, Math.round(((x.doel || 0) - (x.aantal || 0)) * 100) / 100);
 // Producten met 'maanden' (water in jerrycans) houden bij wanneer ze gevuld zijn; de houdbaarheid volgt daaruit.
 function nvTht(x){
@@ -1302,8 +1343,13 @@ function renderNood(){
     if (!rijen.length) return;
     html += `<div><div class="nv-groep">${esc(g)}</div><div class="groep">${rijen.map(x => {
       const s = nvStatus(x), [kl, woord] = nvPil(x);
-      const delen = [nvTekst(x.aantal || 0) + ' van ' + nvTekst(x.doel || 0) + (x.eenheid ? ' ' + x.eenheid : '')];
-      if (nvDatumTekst(x)) delen.push(nvDatumTekst(x));
+      const delen = nvJaNee(x) ? [nvGetal(x.aantal) > 0 ? 'In huis' : 'Nog niet in huis'] : [nvTekst(x.aantal || 0) + ' van ' + nvTekst(x.doel || 0) + (x.eenheid ? ' ' + x.eenheid : '')];
+      if (nvDatumTekst(x)) {
+        const p = nvHeeftDatum(x) ? nvPartijen(x).filter(r => r.tht && r.n > 0) : [];
+        delen.push(nvDatumTekst(x) + (p.length > 1 ? ' (' + nvTekst(p[0].n) + '×)' : ''));
+      }
+      const zonder = nvHeeftDatum(x) ? nvPartijen(x).filter(r => !r.tht).reduce((t, r) => t + r.n, 0) : 0;
+      if (zonder > 0 && nvGetal(x.aantal) > 0) delen.push(nvTekst(nvRond(zonder)) + ' zonder datum');
       const opLijst = s !== 'compleet' && nvOpLijst(x);
       return `<button class="kr-rij" data-nood="${esc(x.id)}"><span class="kr-naam"><b>${esc(x.naam)}</b><span class="nv-sub">${esc(delen.join(' · '))}</span>${opLijst ? '<span>Staat op de boodschappenlijst</span>' : ''}</span><span class="kr-pil ${kl}">${woord}</span></button>`;
     }).join('')}</div></div>`;
@@ -1377,10 +1423,12 @@ function vulPrint(){
     html += `<h2>${esc(g)}</h2><table><colgroup><col style="width:20px"><col><col style="width:52px"><col style="width:96px"><col style="width:128px"><col style="width:76px"></colgroup><thead><tr><th></th><th>Product</th><th style="text-align:right">In huis</th><th style="text-align:right">Nodig</th><th>Houdbaar tot</th><th>Status</th></tr></thead><tbody>`
       + rijen.map(x => {
         const s = nvStatus(x), woord = nvPil(x)[1], tht = nvTht(x);
-        const datum = tht ? (x.maanden ? 'verversen ' : '') + nvDatum(tht) : (x.maanden ? 'vuldatum invullen' : '');
+        const p = nvHeeftDatum(x) ? nvPartijen(x).filter(r => r.tht && r.n > 0) : [];
+        const datum = p.length > 1 ? p.slice(0, 3).map(r => nvTekst(r.n) + '× ' + nvDatum(r.tht)).join(', ') + (p.length > 3 ? ', …' : '')
+          : tht ? (x.maanden ? 'verversen ' : '') + nvDatum(tht) : (x.maanden ? 'vuldatum invullen' : '');
         const n = nvVakjes(x);
         return `<tr class="${n ? 'hoofd' : ''}"><td class="v"><span></span></td><td>${esc(x.naam)}${x.notitie ? `<small>${esc(x.notitie)}</small>` : ''}</td>`
-          + `<td class="n">${esc(nvTekst(x.aantal || 0))}</td><td class="n">${esc(nvHoeveel(x.doel || 0, x.eenheid))}</td>`
+          + (nvJaNee(x) ? `<td class="n">${nvGetal(x.aantal) > 0 ? 'ja' : 'nee'}</td><td class="n"></td>` : `<td class="n">${esc(nvTekst(x.aantal || 0))}</td><td class="n">${esc(nvHoeveel(x.doel || 0, x.eenheid))}</td>`)
           + `<td>${esc(datum)}</td><td class="${s === 'compleet' ? '' : 'let'}">${esc(woord)}</td></tr>`
           + (n ? `<tr class="vak"><td></td><td colspan="5"><div class="vakjes"><em>${x.maanden ? 'Gevuld op:' : 'Houdbaar tot:'}</em>${'<span>__-__-__</span>'.repeat(n)}</div></td></tr>` : '');
       }).join('') + '</tbody></table>';
@@ -1406,8 +1454,19 @@ function renderNoodBlad(){
   if (document.activeElement !== $('#nv-aantal')) $('#nv-aantal').value = x.aantal || 0;
   if (document.activeElement !== $('#nv-doel')) $('#nv-doel').value = x.doel || 0;
   $('#nv-eenheid').textContent = x.eenheid ? '(' + x.eenheid + ')' : '';
-  $('#nv-tht-label').textContent = x.maanden ? 'Gevuld op' : 'Oudste houdbaar tot';
-  $('#nv-tht').value = (x.maanden ? x.gevuld : x.tht) || '';
+  const janee = nvJaNee(x), datums = nvHeeftDatum(x);
+  $('#nv-janee-rij').hidden = !janee; $('#nv-inhuis-rij').hidden = janee; $('#nv-doel-rij').hidden = janee;
+  document.querySelectorAll('#nv-janee [data-janee]').forEach(b => b.setAttribute('aria-pressed', String((nvGetal(x.aantal) > 0 ? '1' : '0') === b.dataset.janee)));
+  $('#nv-tht-rij').hidden = !x.maanden;
+  $('#nv-tht').value = x.gevuld || '';
+  $('#nv-partijen-blok').hidden = !datums; $('#nv-partijen-blok').style.display = datums ? 'flex' : 'none';
+  if (datums) {
+    $('#nv-partij-nieuw').value = '';
+    $('#nv-partijen').innerHTML = nvPartijen(x).filter(r => r.n > 0).sort((a, b) => (a.tht || '9999') < (b.tht || '9999') ? -1 : 1).map(r =>
+      `<div class="nv-partij"><input class="nv-datum" type="date" value="${esc(r.tht)}" data-partij-datum="${esc(r.tht)}" aria-label="Houdbaar tot${r.tht ? '' : ' (zonder datum)'}">`
+      + `<div class="nv-stap"><button type="button" data-partij-min="${esc(r.tht)}" aria-label="Eén minder">−</button><span class="n">${esc(nvTekst(r.n))}</span><button type="button" data-partij-plus="${esc(r.tht)}" aria-label="Eén meer">+</button></div></div>`).join('')
+      || '<span class="nv-sub">Nog niets in huis.</span>';
+  }
   $('#nv-ververst').hidden = !x.maanden;
   const s = nvStatus(x), uitleg = $('#nv-uitleg'), tht = nvTht(x);
   uitleg.hidden = !(s === 'vervangen' || s === 'verlopen');
@@ -1419,7 +1478,7 @@ function renderNoodBlad(){
     if (s === 'vervangen') uitleg.textContent = 'Het oudste verloopt over ' + nvDagenTot(tht) + ' dagen. Gebruik het in de keuken, zet vervanging op de lijst en vul daarna de nieuwe oudste datum in.';
     if (s === 'verlopen') uitleg.textContent = 'Het oudste is verlopen. Kijk of het nog goed is, haal het eruit en zet vervanging op de lijst.';
   }
-  const opLijst = nvOpLijst(x), nodig = s !== 'compleet' && !x.maanden;
+  const opLijst = nvOpLijst(x), nodig = s !== 'compleet' && !x.maanden && x.groep !== 'Geld';
   $('#nv-oplijst').hidden = !nodig || !!opLijst;
   const n = nvTekort(x) || 1;
   $('#nv-oplijst-tekst').textContent = 'Zet ' + nvHoeveel(n, x.eenheid) + ' op de boodschappenlijst';
@@ -1427,11 +1486,33 @@ function renderNoodBlad(){
 }
 function sluitNood(){ nvId = null; $('#nv-blad').classList.remove('open'); if (huidig === 'nood') renderNood(); }
 function zetNood(veld, waarde){ wijzigNood(l => { const x = l.find(y => y.id === nvId); if (x) x[veld] = waarde; }); renderNoodBlad(); }
-$('#nv-min').addEventListener('click', () => { const x = nood().find(y => y.id === nvId); if (x) { $('#nv-aantal').blur(); zetNood('aantal', Math.max(0, nvGetal(x.aantal) - 1)); } });
-$('#nv-plus').addEventListener('click', () => { const x = nood().find(y => y.id === nvId); if (x) { $('#nv-aantal').blur(); zetNood('aantal', nvGetal(x.aantal) + 1); } });
-$('#nv-aantal').addEventListener('change', e => zetNood('aantal', nvGetal(e.target.value)));
+function metNood(fn){ wijzigNood(l => { const y = l.find(z => z.id === nvId); if (y) fn(y); }); renderNoodBlad(); }
+$('#nv-min').addEventListener('click', () => { $('#nv-aantal').blur(); metNood(y => nvEraf(y, 1)); });
+$('#nv-plus').addEventListener('click', () => { $('#nv-aantal').blur(); metNood(y => nvErbij(y, 1)); });
+$('#nv-aantal').addEventListener('change', e => metNood(y => nvZetAantal(y, nvGetal(e.target.value))));
+$('#nv-janee').addEventListener('click', e => { const b = e.target.closest('[data-janee]'); if (b) metNood(y => { y.aantal = b.dataset.janee === '1' ? 1 : 0; }); });
+// Partijen: datum wijzigen, één erbij (eerst uit "zonder datum"), één eraf
+$('#nv-partijen').addEventListener('change', e => {
+  const i = e.target.closest('[data-partij-datum]'); if (!i) return;
+  const oud = i.dataset.partijDatum, nieuw = i.value || '';
+  metNood(y => { const p = nvPartijen(y); p.forEach(r => { if (r.tht === oud) r.tht = nieuw; }); nvSync(y, p); });
+});
+$('#nv-partijen').addEventListener('click', e => {
+  const min = e.target.closest('[data-partij-min]'), plus = e.target.closest('[data-partij-plus]');
+  if (min) metNood(y => { const p = nvPartijen(y), r = p.find(q => q.tht === min.dataset.partijMin); if (r) r.n = nvRond(r.n - 1); nvSync(y, p); });
+  if (plus) metNood(y => {
+    const p = nvPartijen(y), r = p.find(q => q.tht === plus.dataset.partijPlus), zonder = p.find(q => !q.tht && q.n > 0);
+    if (r) r.n = nvRond(r.n + 1);
+    if (r && r.tht && zonder) zonder.n = nvRond(zonder.n - 1);           // datum geven aan een blik zonder datum
+    nvSync(y, p);
+  });
+});
+$('#nv-partij-nieuw').addEventListener('change', e => {
+  const tht = e.target.value; if (!tht) return;
+  metNood(y => { const p = nvPartijen(y), zonder = p.find(q => !q.tht && q.n > 0); if (zonder) zonder.n = nvRond(zonder.n - 1); p.push({ tht, n: 1 }); nvSync(y, p); });
+});
 $('#nv-doel').addEventListener('change', e => zetNood('doel', nvGetal(e.target.value)));
-$('#nv-tht').addEventListener('change', e => { const x = nood().find(y => y.id === nvId); zetNood(x && x.maanden ? 'gevuld' : 'tht', e.target.value || ''); });
+$('#nv-tht').addEventListener('change', e => zetNood('gevuld', e.target.value || ''));
 $('#nv-ververst').addEventListener('click', () => {
   const x = nood().find(y => y.id === nvId); if (!x) return;
   const d = nvVandaag(), vandaag = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -1474,8 +1555,7 @@ function nvGeteld(id, code, per){
     y.codes = y.codes || {};
     if (code) { if (per != null) y.codes[code] = per; else if (y.codes[code] == null) y.codes[code] = 1; }
     const erbij = nvGetal(code ? y.codes[code] : per) || 1;
-    if (!(y.aantal > 0) && !y.maanden) y.tht = '';    // wat er nu ligt is net gekocht: datum opnieuw invullen
-    y.aantal = Math.round((nvGetal(y.aantal) + erbij) * 100) / 100;
+    nvErbij(y, erbij);                                 // nieuw gekocht: komt bij zonder datum
     naam = y.naam; info = 'nu ' + nvTekst(y.aantal) + ' van ' + nvHoeveel(y.doel || 0, y.eenheid);
   });
   if (naam) { scanToegevoegd.push({ naam, info }); renderScanRecent(); }
@@ -1631,8 +1711,7 @@ function noodGekocht(item){
   const erbij = nvGetal(item.hoeveelheid) || 1;
   wijzigNood(l => {
     const y = l.find(z => z.id === x.id); if (!y) return;
-    if (!(y.aantal > 0)) y.tht = '';                 // wat er nu ligt is net gekocht: datum opnieuw invullen
-    y.aantal = Math.round((nvGetal(y.aantal) + erbij) * 100) / 100;
+    nvErbij(y, erbij);                               // nieuw gekocht: komt bij zonder datum
   });
   toast(x.naam + ' aangevuld in de noodvoorraad');
 }
