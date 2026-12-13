@@ -107,6 +107,18 @@ h2{margin:0;font-family:var(--display);font-weight:700;font-size:22px}
 .kr-standen button[aria-pressed="true"].kr-op{border:2px solid #9B2C1F}
 .kr-oplijst{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:14px;border:1.5px solid var(--accent);background:var(--kaart);color:var(--accent);font-size:15px;font-weight:600;width:100%}
 .kr-melding{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:#FBEBD9;color:#8A4410;font-size:14px;font-weight:500}
+/* ---------- Noodvoorraad ---------- */
+.nv-groep{font-size:13px;font-weight:600;color:var(--zacht);padding:0 0 6px 4px}
+.nv-sub{font-size:13px;color:var(--zacht)}
+.nv-sub .let{color:#8A4410}
+.nv-invoer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nv-invoer > span{font-size:15px;font-weight:500}
+.nv-getal{width:84px;height:44px;border-radius:12px;border:1.5px solid var(--rand);background:var(--kaart);font:inherit;font-size:17px;text-align:center;color:var(--inkt)}
+.nv-stap{display:flex;align-items:center;gap:8px}
+.nv-stap button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--rand);background:var(--kaart);font-size:22px;color:var(--inkt)}
+.nv-datum{height:44px;border-radius:12px;border:1.5px solid var(--rand);background:var(--kaart);font:inherit;font-size:16px;padding:0 10px;color:var(--inkt)}
+.nv-uitleg{font-size:14px;line-height:1.5;padding:12px 14px;border-radius:14px;background:#FBEBD9;color:#8A4410}
+.nv-uitleg.rood{background:#F5DEDA;color:#9B2C1F}
 #scan-modus{order:2;height:34px;padding:0 14px;border-radius:999px;background:#E9A06B;color:#1C1B19;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
 #scan-lamp{order:3}
 #dubbel{position:fixed;left:22px;right:22px;bottom:calc(96px + env(safe-area-inset-bottom,0px));max-width:516px;margin:0 auto;z-index:25;background:#1C1B19;color:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
@@ -334,6 +346,7 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
       <div class="knoppen">
         <span class="status" id="status">Gesynct</span>
         <button class="icoonknop" data-naar="kruiden" aria-label="Kruiden"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="4" rx="1"/><path d="M6 7h12v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9 12h6M9 15.5h6"/></svg></button>
+        <button class="icoonknop" data-naar="nood" aria-label="Noodvoorraad"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></button>
         <button class="icoonknop" data-naar="kaart" aria-label="Bonuskaart tonen">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6v12M7 6v12M10 6v8M13 6v12M16 6v8M19 6v12"/></svg>
         </button>
@@ -459,6 +472,24 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
   </div>
 </section>
 
+<!-- NOODVOORRAAD -->
+<section class="scherm" id="s-nood">
+  <div class="paneel" style="gap:16px">
+    <div class="paneelkop">
+      <button class="icoonknop vlak" data-naar="lijst" aria-label="Terug naar lijst"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div style="width:44px"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <h1 style="font-size:34px">Noodvoorraad</h1>
+      <span style="font-size:14px;color:var(--zacht)" id="nv-telling"></span>
+    </div>
+    <div><label for="nv-zoek" class="sr">Zoek een product</label><input class="veld" id="nv-zoek" placeholder="Zoek of voeg toe" autocomplete="off" style="height:50px"></div>
+    <button class="kr-oplijst" id="nv-alles" hidden></button>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:var(--zacht)">Tik op een product om aantal en houdbaarheid bij te werken. Verloopt het oudste binnen twee maanden, gebruik het dan gewoon in de keuken en koop vervanging.</p>
+    <div id="nv-lijst" style="display:flex;flex-direction:column;gap:16px"></div>
+  </div>
+</section>
+
 <!-- KAART -->
 <section class="scherm kaart-scherm" id="s-kaart">
   <div class="paneel" style="padding-bottom:0">
@@ -546,6 +577,30 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
     <div class="kr-melding" id="kr-melding" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span id="kr-melding-tekst"></span></div>
     <button class="hoofdknop" id="kr-klaar">Klaar</button>
     <button class="tweedeknop gevaar" id="kr-weg">Uit de voorraad halen</button>
+  </div>
+</div>
+
+<!-- NOODVOORRAAD: PRODUCT -->
+<div class="blad-achter" id="nv-blad" role="dialog" aria-modal="true" aria-labelledby="nv-titel">
+  <div class="blad">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="flex-grow:1;min-width:0;display:flex;flex-direction:column;gap:2px"><h2 id="nv-titel" style="font-size:24px"></h2><span id="nv-blad-groep" class="nv-sub"></span></div>
+      <button class="icoonknop vlak" id="nv-sluit" aria-label="Sluiten"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="nv-invoer"><span>In huis</span>
+      <div class="nv-stap"><button id="nv-min" aria-label="Minder">−</button><input class="nv-getal" id="nv-aantal" type="number" inputmode="decimal" min="0" step="any" aria-label="Aantal in huis"><button id="nv-plus" aria-label="Meer">+</button></div>
+    </div>
+    <div class="nv-invoer"><span>Nodig <span id="nv-eenheid" class="nv-sub"></span></span>
+      <input class="nv-getal" id="nv-doel" type="number" inputmode="decimal" min="0" step="any" aria-label="Aantal nodig">
+    </div>
+    <div class="nv-invoer"><span>Oudste houdbaar tot</span>
+      <input class="nv-datum" id="nv-tht" type="date" aria-label="Oudste houdbaar tot">
+    </div>
+    <div class="nv-uitleg" id="nv-uitleg" hidden></div>
+    <button class="kr-oplijst" id="nv-oplijst" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="nv-oplijst-tekst">Zet op de boodschappenlijst</span></button>
+    <div class="kr-melding" id="nv-melding" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>Staat op de boodschappenlijst</span></div>
+    <button class="hoofdknop" id="nv-klaar">Klaar</button>
+    <button class="tweedeknop gevaar" id="nv-weg">Uit de noodvoorraad halen</button>
   </div>
 </div>
 
@@ -864,6 +919,7 @@ function naar(scherm){
   if (scherm === 'toevoegen') { resetToevoegen(); }
   if (scherm === 'kaart') { kaartInvoer = false; }
   if (scherm === 'kruiden') { $('#kr-zoek').value = ''; }
+  if (scherm === 'nood') { $('#nv-zoek').value = ''; }
   render();
 }
 function toonLogin(){
@@ -878,6 +934,7 @@ function render(){
   else if (huidig === 'volgorde') renderVolgorde();
   else if (huidig === 'kaart') renderKaart();
   else if (huidig === 'kruiden') renderKruiden();
+  else if (huidig === 'nood') renderNood();
 }
 
 /* ---------- Lijst ---------- */
@@ -1051,6 +1108,196 @@ function kruidGekocht(itemNaam){
   wijzigKruiden(l => { const x = l.find(y => y.id === k.id); if (!x) return; x.aantal = x.stand === 'bijna' ? (x.aantal || 0) + 1 : Math.max(1, x.aantal || 0); x.stand = 'genoeg'; });
 }
 
+/* ============ NOODVOORRAAD ============
+   Opgeslagen als één lijstje in de instellingen (sleutel 'noodvoorraad'):
+   [{ id, groep, naam, doel, eenheid, aantal, tht, notitie }]
+   tht = de oudste houdbaarheidsdatum (JJJJ-MM-DD) of leeg. Rollend: verloopt het oudste binnen
+   twee maanden, dan gebruik je het in de keuken en koop je vervanging. */
+const NV_WAARSCHUW_DAGEN = 60;
+const NV_START = [
+  ['Water', 'Water', 96, 'liter'],
+  ['Basis', 'Gewone rijst', 6, 'pakken', '500 g per pak'],
+  ['Basis', 'Gewone pasta of spaghetti', 6, 'pakken', '500 g per pak'],
+  ['Basis', 'Havermout', 3, 'pakken', '500 g per pak'],
+  ['Basis', 'Knäckebröd', 6, 'pakken', '25 stuks per pak'],
+  ['Basis', 'Crackers en beschuit', 9, 'pakken', '8 à 9 pakken samen'],
+  ['Basis', 'Wraps', 2, 'pakken', '6 per pak'],
+  ['Blik en pot', 'Tonijn en sardines', 22, 'blikken'],
+  ['Blik en pot', 'Sperziebonen, rode kool, tomatenblokjes', 22, 'blikken of potten'],
+  ['Blik en pot', 'Kidneybonen, bruine bonen, veldertjes', 6, 'blikken', '2 van elk'],
+  ['Overig voedsel', 'Houdbare melk', 8, 'liter'],
+  ['Overig voedsel', 'Ongezouten noten', 1.4, 'kg'],
+  ['Overig voedsel', 'Gedroogd fruit', 600, 'g'],
+  ['Overig voedsel', 'Olie', 1, 'liter'],
+  ['Overig voedsel', 'Pindakaas', 1, 'kg', 'ongeveer'],
+  ['Overig voedsel', 'Halvarine, jam, appelstroop, ontbijtkoek', 1, ''],
+  ['Koken', 'Gasbusjes', 6, 'stuks', '230 g, 5 à 6 stuks'],
+  ['Koken', 'Aanstekers of lucifers', 1, ''],
+  ['Koken', 'Handmatige blikopener', 1, ''],
+  ['Koken', 'Percolator', 1, ''],
+  ['Koken', 'Handmatige koffiemolen', 1, ''],
+  ['Geld', 'Contant geld', 1, '', 'ca. €190 per volwassene en €80 per kind'],
+  ['Overige spullen', 'Radio op batterijen of opwindbaar', 1, ''],
+  ['Overige spullen', 'Zaklamp met reservebatterijen', 1, ''],
+  ['Overige spullen', 'Powerbank', 1, ''],
+  ['Overige spullen', 'Kaarsen en lucifers', 1, ''],
+  ['Overige spullen', 'EHBO-doos', 1, ''],
+  ['Overige spullen', 'Dekens', 1, ''],
+  ['Overige spullen', 'Hygiëne', 1, '', 'desinfecterende gel, wc-papier, natte doekjes, maandverband, tandpasta, tandenborstel'],
+  ['Overige spullen', 'Kopieën identiteitsbewijzen en telefoonlijst', 1, ''],
+  ['Overige spullen', 'Reservesleutels huis en auto', 1, ''],
+  ['Overige spullen', 'Medicijnen', 1, ''],
+  ['Overige spullen', 'Waterdichte tas', 1, ''],
+  ['Overige spullen', 'Jerrycans van 15 liter', 4, 'stuks'],
+];
+const NV_GROEPEN = ['Water', 'Basis', 'Blik en pot', 'Overig voedsel', 'Koken', 'Geld', 'Overige spullen', 'Overig'];
+// Eenheid van de noodvoorraad → eenheid op de boodschappenlijst
+const NV_EENHEID = { liter: 'l', pakken: 'pak', pak: 'pak', blikken: 'blik', blik: 'blik', 'blikken of potten': 'blik', potten: 'pot', pot: 'pot', zakken: 'zak', flessen: 'fles', kg: 'kg', g: 'g', stuks: 'stuks' };
+
+function nood(){ try { const k = JSON.parse(D.inst.noodvoorraad || '[]'); return Array.isArray(k) ? k : []; } catch { return []; } }
+function wijzigNood(fn){
+  const lijst = nood(); fn(lijst);
+  wijzig({ tabel: T.inst, soort: 'upsert', rij: { sleutel: 'noodvoorraad', waarde: JSON.stringify(lijst) } });
+}
+const nvGetal = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0; };
+const nvTekst = n => String(n).replace('.', ',');
+// "1 pak", "2 pakken": bij precies 1 het enkelvoud
+const NV_ENKELVOUD = { pakken: 'pak', blikken: 'blik', 'blikken of potten': 'blik of pot', potten: 'pot', zakken: 'zak', flessen: 'fles', stuks: 'stuk' };
+const nvHoeveel = (n, eenheid) => nvTekst(n) + (eenheid ? ' ' + (n === 1 && NV_ENKELVOUD[eenheid] ? NV_ENKELVOUD[eenheid] : eenheid) : '');
+const nvVandaag = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const nvDagenTot = tht => Math.round((new Date(tht + 'T00:00:00') - nvVandaag()) / 864e5);
+const nvDatum = tht => new Date(tht + 'T00:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
+const nvTekort = x => Math.max(0, Math.round(((x.doel || 0) - (x.aantal || 0)) * 100) / 100);
+function nvStatus(x){
+  if (x.tht && (x.aantal || 0) > 0) {
+    const d = nvDagenTot(x.tht);
+    if (d < 0) return 'verlopen';
+    if (d <= NV_WAARSCHUW_DAGEN) return 'vervangen';
+  }
+  return nvTekort(x) > 0 ? 'aanvullen' : 'compleet';
+}
+const NV_PIL = { compleet: ['kr-genoeg', 'Compleet'], aanvullen: ['kr-bijna', 'Aanvullen'], vervangen: ['kr-bijna', 'Vervangen'], verlopen: ['kr-op', 'Verlopen'] };
+const nvOpLijst = x => D.items.find(i => !i.afgevinkt && norm(i.naam) === norm(x.naam));
+
+function renderNood(){
+  const lijst = nood();
+  const st = lijst.map(nvStatus);
+  const compleet = st.filter(s => s === 'compleet').length, vervangen = st.filter(s => s === 'vervangen').length, verlopen = st.filter(s => s === 'verlopen').length;
+  $('#nv-telling').textContent = !lijst.length ? 'Nog niets bijgehouden'
+    : [compleet + ' van ' + lijst.length + ' compleet', vervangen ? vervangen + ' vervangen' : '', verlopen ? verlopen + ' verlopen' : ''].filter(Boolean).join(' · ');
+  const ontbreekt = lijst.filter(x => (nvTekort(x) > 0 || ['vervangen', 'verlopen'].includes(nvStatus(x))) && !nvOpLijst(x));
+  $('#nv-alles').hidden = !ontbreekt.length;
+  $('#nv-alles').textContent = ontbreekt.length === 1 ? '1 product op de boodschappenlijst zetten' : ontbreekt.length + ' producten op de boodschappenlijst zetten';
+  const q = norm($('#nv-zoek').value);
+  const zicht = q ? lijst.filter(x => norm(x.naam).includes(q)) : lijst;
+  let html = '';
+  if (!lijst.length && !q) html = '<div class="leeg"><strong>Nog geen noodvoorraad</strong>Laad de startlijst voor 8 dagen en 4 personen, of typ hierboven een product.</div>'
+    + '<button class="hoofdknop" data-nv-start="1">Startlijst laden</button>';
+  NV_GROEPEN.forEach(g => {
+    const rijen = zicht.filter(x => (NV_GROEPEN.includes(x.groep) ? x.groep : 'Overig') === g);
+    if (!rijen.length) return;
+    html += `<div><div class="nv-groep">${esc(g)}</div><div class="groep">${rijen.map(x => {
+      const s = nvStatus(x), [kl, woord] = NV_PIL[s];
+      const delen = [nvTekst(x.aantal || 0) + ' van ' + nvTekst(x.doel || 0) + (x.eenheid ? ' ' + x.eenheid : '')];
+      if (x.tht) delen.push((s === 'verlopen' ? 'verlopen ' : 'tht ') + nvDatum(x.tht));
+      const opLijst = s !== 'compleet' && nvOpLijst(x);
+      return `<button class="kr-rij" data-nood="${esc(x.id)}"><span class="kr-naam"><b>${esc(x.naam)}</b><span class="nv-sub">${esc(delen.join(' · '))}</span>${opLijst ? '<span>Staat op de boodschappenlijst</span>' : ''}</span><span class="kr-pil ${kl}">${woord}</span></button>`;
+    }).join('')}</div></div>`;
+  });
+  if (q && !lijst.some(x => norm(x.naam) === q)) html += `<button class="tekstknop" data-nv-nieuw="1" style="width:100%">“${esc($('#nv-zoek').value.trim())}” toevoegen aan de noodvoorraad</button>`;
+  $('#nv-lijst').innerHTML = html;
+}
+$('#nv-zoek').addEventListener('input', renderNood);
+$('#nv-zoek').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('[data-nv-nieuw]'); if (b) b.click(); } });
+$('#nv-lijst').addEventListener('click', e => {
+  if (e.target.closest('[data-nv-start]')) {
+    wijzigNood(l => { if (l.length) return; NV_START.forEach(([groep, naam, doel, eenheid, notitie]) => l.push({ id: uuid(), groep, naam, doel, eenheid, aantal: 0, tht: '', notitie: notitie || '' })); });
+    renderNood(); toast('Startlijst geladen'); return;
+  }
+  if (e.target.closest('[data-nv-nieuw]')) {
+    const naam = hoofdletter($('#nv-zoek').value.trim()); if (!naam) return;
+    const id = uuid();
+    wijzigNood(l => l.push({ id, groep: 'Overig', naam, doel: 1, eenheid: '', aantal: 0, tht: '', notitie: '' }));
+    $('#nv-zoek').value = ''; renderNood(); openNood(id); return;
+  }
+  const r = e.target.closest('[data-nood]'); if (r) openNood(r.dataset.nood);
+});
+
+// Op de boodschappenlijst: precies wat ontbreekt, of bij vervangen: wat er verloopt (minstens 1)
+function nvNaarLijst(x){
+  if (nvOpLijst(x)) return false;
+  const s = nvStatus(x);
+  let n = nvTekort(x);
+  if (!n && (s === 'vervangen' || s === 'verlopen')) n = 1;
+  if (!n) return false;
+  const eenheid = NV_EENHEID[x.eenheid] || null;
+  wijzig({ tabel: T.items, soort: 'upsert', rij: {
+    id: uuid(), naam: x.naam, hoeveelheid: eenheid || n !== 1 ? String(n) : null, eenheid, notitie: 'Noodvoorraad',
+    categorie_id: D.pmap[norm(x.naam)] || null, afgevinkt: false, bron: 'vrij', toegevoegd_door: mijnNaam(), aangemaakt: new Date().toISOString()
+  }});
+  return true;
+}
+$('#nv-alles').addEventListener('click', () => {
+  let n = 0; nood().forEach(x => { if (nvNaarLijst(x)) n++; });
+  renderNood(); toast(n === 1 ? '1 product op de boodschappenlijst' : n + ' producten op de boodschappenlijst');
+});
+
+let nvId = null;
+function openNood(id){ nvId = id; renderNoodBlad(); $('#nv-blad').classList.add('open'); }
+function renderNoodBlad(){
+  const x = nood().find(y => y.id === nvId); if (!x) { sluitNood(); return; }
+  $('#nv-titel').textContent = x.naam;
+  $('#nv-blad-groep').textContent = [x.groep, x.notitie].filter(Boolean).join(' · ');
+  if (document.activeElement !== $('#nv-aantal')) $('#nv-aantal').value = x.aantal || 0;
+  if (document.activeElement !== $('#nv-doel')) $('#nv-doel').value = x.doel || 0;
+  $('#nv-eenheid').textContent = x.eenheid ? '(' + x.eenheid + ')' : '';
+  $('#nv-tht').value = x.tht || '';
+  const s = nvStatus(x), uitleg = $('#nv-uitleg');
+  uitleg.hidden = !(s === 'vervangen' || s === 'verlopen');
+  uitleg.classList.toggle('rood', s === 'verlopen');
+  if (s === 'vervangen') uitleg.textContent = 'Het oudste verloopt over ' + nvDagenTot(x.tht) + ' dagen. Gebruik het in de keuken, zet vervanging op de lijst en vul daarna de nieuwe oudste datum in.';
+  if (s === 'verlopen') uitleg.textContent = 'Het oudste is verlopen. Kijk of het nog goed is, haal het eruit en zet vervanging op de lijst.';
+  const opLijst = nvOpLijst(x), nodig = s !== 'compleet';
+  $('#nv-oplijst').hidden = !nodig || !!opLijst;
+  const n = nvTekort(x) || 1;
+  $('#nv-oplijst-tekst').textContent = 'Zet ' + nvHoeveel(n, x.eenheid) + ' op de boodschappenlijst';
+  $('#nv-melding').hidden = !(nodig && opLijst);
+}
+function sluitNood(){ nvId = null; $('#nv-blad').classList.remove('open'); if (huidig === 'nood') renderNood(); }
+function zetNood(veld, waarde){ wijzigNood(l => { const x = l.find(y => y.id === nvId); if (x) x[veld] = waarde; }); renderNoodBlad(); }
+$('#nv-min').addEventListener('click', () => { const x = nood().find(y => y.id === nvId); if (x) { $('#nv-aantal').blur(); zetNood('aantal', Math.max(0, nvGetal(x.aantal) - 1)); } });
+$('#nv-plus').addEventListener('click', () => { const x = nood().find(y => y.id === nvId); if (x) { $('#nv-aantal').blur(); zetNood('aantal', nvGetal(x.aantal) + 1); } });
+$('#nv-aantal').addEventListener('change', e => zetNood('aantal', nvGetal(e.target.value)));
+$('#nv-doel').addEventListener('change', e => zetNood('doel', nvGetal(e.target.value)));
+$('#nv-tht').addEventListener('change', e => zetNood('tht', e.target.value || ''));
+$('#nv-oplijst').addEventListener('click', () => {
+  const x = nood().find(y => y.id === nvId); if (!x) return;
+  if (nvNaarLijst(x)) toast(x.naam + ' staat op de boodschappenlijst');
+  renderNoodBlad();
+});
+$('#nv-klaar').addEventListener('click', sluitNood);
+$('#nv-sluit').addEventListener('click', sluitNood);
+$('#nv-blad').addEventListener('click', e => { if (e.target.id === 'nv-blad') sluitNood(); });
+$('#nv-weg').addEventListener('click', () => {
+  const x = nood().find(y => y.id === nvId); if (!x) return;
+  if (!confirm(x.naam + ' uit de noodvoorraad halen?')) return;
+  wijzigNood(l => { const i = l.findIndex(y => y.id === nvId); if (i >= 0) l.splice(i, 1); });
+  toast(x.naam + ' uit de noodvoorraad gehaald'); sluitNood();
+});
+
+// In de winkel afgevinkt: de noodvoorraad is weer aangevuld
+function noodGekocht(item){
+  if (norm(item.notitie || '') !== 'noodvoorraad') return;
+  const x = nood().find(y => norm(y.naam) === norm(item.naam)); if (!x) return;
+  const erbij = nvGetal(item.hoeveelheid) || 1;
+  wijzigNood(l => {
+    const y = l.find(z => z.id === x.id); if (!y) return;
+    if (!(y.aantal > 0)) y.tht = '';                 // wat er nu ligt is net gekocht: datum opnieuw invullen
+    y.aantal = Math.round((nvGetal(y.aantal) + erbij) * 100) / 100;
+  });
+  toast(x.naam + ' aangevuld in de noodvoorraad');
+}
+
 // Waarschuwing als je een kruid op de lijst zet dat je nog hebt. Geeft true als je gewoon door kunt.
 let dubbelDoorgaan = null, dubbelTimer = null;
 function kruidCheck(it, doorgaan){
@@ -1100,6 +1347,7 @@ $('#lijst').addEventListener('click', e => {
     const aan = !i.afgevinkt;
     wijzig({ tabel: T.items, soort: 'patch', id: i.id, data: { afgevinkt: aan, afgevinkt_door: aan ? mijnNaam() : null } });
     if (aan) kruidGekocht(i.naam);
+    if (aan) noodGekocht(i);
     if (aan && navigator.vibrate) navigator.vibrate(15);
     return;
   }
