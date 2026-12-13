@@ -1181,15 +1181,19 @@ const NV_WAARSCHUW_VERVERS = 14;   // water in jerrycans: twee weken van tevoren
 const NV_START = [
   ['Water', 'Water in jerrycans', 60, 'liter', '4 jerrycans van 15 liter, maximaal 6 maanden bewaren', { maanden: 6 }],
   ['Water', 'Water in pakken', 36, 'liter'],
-  ['Basis', 'Gewone rijst', 6, 'pakken', '500 g per pak'],
-  ['Basis', 'Gewone pasta of spaghetti', 6, 'pakken', '500 g per pak'],
+  ['Basis', 'Gewone rijst', 5, 'pakken', '500 g per pak'],
+  ['Basis', 'Gewone pasta of spaghetti', 5, 'pakken', '500 g per pak'],
+  ['Basis', 'Aardappelpuree', 2, 'pakken'],
   ['Basis', 'Havermout', 3, 'pakken', '500 g per pak'],
   ['Basis', 'Knäckebröd', 6, 'pakken', '25 stuks per pak'],
   ['Basis', 'Crackers en beschuit', 9, 'pakken', '8 à 9 pakken samen'],
   ['Basis', 'Wraps', 2, 'pakken', '6 per pak'],
-  ['Blik en pot', 'Tonijn en sardines', 22, 'blikken'],
-  ['Blik en pot', 'Sperziebonen, rode kool, tomatenblokjes', 22, 'blikken of potten'],
+  ['Blik en pot', 'Tonijn en sardines', 10, 'blikken'],
+  ['Blik en pot', 'Sperziebonen, rode kool, tomatenblokjes', 16, 'blikken of potten'],
   ['Blik en pot', 'Kidneybonen, bruine bonen, veldertjes', 6, 'blikken', '2 van elk'],
+  ['Blik en pot', 'Stoofvlees', 2, 'blikken', '425 g per blik'],
+  ['Blik en pot', 'Gehaktballen in jus', 2, 'blikken', '420 g per blik'],
+  ['Blik en pot', 'Soep in blik', 2, 'blikken', '800 ml per blik'],
   ['Overig voedsel', 'Houdbare melk', 8, 'liter'],
   ['Overig voedsel', 'Ongezouten noten', 1.4, 'kg'],
   ['Overig voedsel', 'Gedroogd fruit', 600, 'g'],
@@ -1215,6 +1219,9 @@ const NV_START = [
   ['Overige spullen', 'Waterdichte tas', 1, ''],
   ['Overige spullen', 'Jerrycans van 15 liter', 4, 'stuks'],
 ];
+// Verhoog dit getal als de startlijst verandert: een bestaande noodvoorraad wordt dan één keer bijgewerkt
+// (nodig, categorie en toelichting volgens de startlijst, nieuwe producten erbij; in huis, datums en codes blijven).
+const NV_START_VERSIE = 2;
 const NV_GROEPEN = ['Water', 'Basis', 'Blik en pot', 'Overig voedsel', 'Koken', 'Geld', 'Overige spullen', 'Overig'];
 // Eenheid van de noodvoorraad → eenheid op de boodschappenlijst
 const NV_EENHEID = { liter: 'l', pakken: 'pak', pak: 'pak', blikken: 'blik', blik: 'blik', 'blikken of potten': 'blik', potten: 'pot', pot: 'pot', zakken: 'zak', flessen: 'fles', kg: 'kg', g: 'g', stuks: 'stuks' };
@@ -1253,6 +1260,23 @@ const nvPil = x => { const s = nvStatus(x); return s === 'vervangen' && x.maande
 const nvDatumTekst = x => { const tht = nvTht(x), s = nvStatus(x); if (!tht) return ''; return (s === 'verlopen' ? (x.maanden ? 'verversen sinds ' : 'verlopen ') : (x.maanden ? 'verversen voor ' : 'tht ')) + nvDatum(tht); };
 const NV_PIL = { compleet: ['kr-genoeg', 'Compleet'], aanvullen: ['kr-bijna', 'Aanvullen'], vervangen: ['kr-bijna', 'Vervangen'], verlopen: ['kr-op', 'Verlopen'] };
 const nvOpLijst = x => D.items.find(i => !i.afgevinkt && norm(i.naam) === norm(x.naam));
+function nvStartBijwerken(){
+  const lijst = nood();
+  if (!lijst.length || nvGetal(D.inst.noodvoorraad_versie) >= NV_START_VERSIE) return;
+  let nieuw = 0;
+  wijzigNood(l => {
+    NV_START.forEach(([groep, naam, doel, eenheid, notitie, extra]) => {
+      const x = l.find(y => norm(y.naam) === norm(naam));
+      if (x) Object.assign(x, { groep, doel, eenheid, notitie: notitie || '' }, extra || {});
+      else { l.push({ id: uuid(), groep, naam, doel, eenheid, aantal: 0, tht: '', notitie: notitie || '', ...(extra || {}) }); nieuw++; }
+    });
+    // volgorde van de startlijst aanhouden; eigen producten blijven achteraan in hun groep
+    const pos = x => { const i = NV_START.findIndex(r => norm(r[1]) === norm(x.naam)); return i < 0 ? 999 : i; };
+    l.sort((a, b) => pos(a) - pos(b));
+  });
+  wijzig({ tabel: T.inst, soort: 'upsert', rij: { sleutel: 'noodvoorraad_versie', waarde: String(NV_START_VERSIE) } });
+  toast('Noodvoorraad bijgewerkt naar de nieuwe lijst' + (nieuw ? ': ' + nieuw + (nieuw === 1 ? ' nieuw product' : ' nieuwe producten') : ''));
+}
 
 function renderNood(){
   const lijst = nood();
@@ -1288,6 +1312,7 @@ $('#nv-zoek').addEventListener('input', renderNood);
 $('#nv-zoek').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('[data-nv-nieuw]'); if (b) b.click(); } });
 $('#nv-lijst').addEventListener('click', e => {
   if (e.target.closest('[data-nv-start]')) {
+    wijzig({ tabel: T.inst, soort: 'upsert', rij: { sleutel: 'noodvoorraad_versie', waarde: String(NV_START_VERSIE) } });
     wijzigNood(l => { if (l.length) return; NV_START.forEach(([groep, naam, doel, eenheid, notitie, extra]) => l.push({ id: uuid(), groep, naam, doel, eenheid, aantal: 0, tht: '', notitie: notitie || '', ...(extra || {}) })); });
     renderNood(); toast('Startlijst geladen'); return;
   }
@@ -2412,6 +2437,7 @@ function start(){
   const ahCheck = scherm === 'kaart' || noodAct ? Promise.resolve(false) : bijDeAH();
   Promise.all([laadAlles().catch(() => {}), ahCheck]).then(([, bijAH]) => {
     if (bijAH && !noodAct) toonWaarschuwing(); else verbergSplash();
+    nvStartBijwerken();
     if (noodAct) noodActie(noodAct, noodId);
   });
 }
