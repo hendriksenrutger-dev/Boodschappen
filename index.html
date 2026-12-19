@@ -97,6 +97,7 @@ h2{margin:0;font-family:var(--display);font-weight:700;font-size:22px}
 .kr-naam{flex-grow:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .kr-naam b{font-size:16px;font-weight:500}
 .kr-naam span{font-size:13px;color:#8A4410}
+.kr-naam span.nv-sub.ok{color:var(--accent)}
 .kr-aantal{font-size:13px;color:var(--zacht);font-variant-numeric:tabular-nums}
 .kr-letter{font-size:13px;font-weight:600;color:var(--zacht);padding:0 0 6px 4px}
 .kr-standen{display:flex;gap:8px}
@@ -1530,13 +1531,10 @@ function renderNood(){
       const delen = nvJaNee(x) ? [nvGetal(x.aantal) > 0 ? 'In huis' : 'Nog niet in huis'] : nvInTotaal(x) ? [nvHoeveel(nvGetal(x.aantal), x.eenheid || 'blikken of potten') + (x.inhoud ? ' à ' + x.inhoud : '')] : [nvFactor(x) ? nvHoeveel(nvGetal(x.aantal), nvStuk(x)) + ' (' + nvTotaal(x, nvGetal(x.aantal)) + ') van ' + nvHoeveel(nvGetal(x.doel), x.eenheid)
         : nvTekst(x.aantal || 0) + ' van ' + nvHoeveel(nvGetal(x.doel), x.eenheid) + (x.inhoud && nvMetInhoudVeld(x) ? ' à ' + x.inhoud : '')];
       if (nvDatumTekst(x)) {
-        const p = nvHeeftDatum(x) ? nvPartijen(x).filter(r => r.tht && r.n > 0) : [];
-        delen.push(nvDatumTekst(x) + (p.length > 1 ? ' (' + nvTekst(p[0].n) + '×)' : ''));
+        delen.push(nvDatumTekst(x));               // alleen de eerste (oudste) datum; de rest staat in het venster van het product
       }
-      const zonder = nvHeeftDatum(x) ? nvPartijen(x).filter(r => !r.tht).reduce((t, r) => t + r.n, 0) : 0;
-      if (zonder > 0 && nvGetal(x.aantal) > 0) delen.push(nvTekst(nvRond(zonder)) + ' zonder datum');
       const opLijst = s !== 'compleet' && nvOpLijst(x);
-      return `<button class="kr-rij" data-nood="${esc(x.id)}"><span class="kr-naam"><b>${esc(x.naam)}</b><span class="nv-sub">${esc(delen.join(' · '))}</span>${opLijst ? '<span>Staat op de boodschappenlijst</span>' : ''}</span><span class="kr-pil ${kl}">${woord}</span></button>`;
+      return `<button class="kr-rij" data-nood="${esc(x.id)}"><span class="kr-naam"><b>${esc(x.naam)}</b><span class="nv-sub${kl === 'kr-genoeg' ? ' ok' : ''}">${esc(delen.join(' · '))}</span>${opLijst ? '<span>Staat op de boodschappenlijst</span>' : ''}</span><span class="kr-pil ${kl}">${woord}</span></button>`;
     }).join('')}</div></div>`;
   });
   if (q) NV_START.filter(r => norm(r[1]).includes(q) && !lijst.some(x => norm(x.naam) === norm(r[1])))
