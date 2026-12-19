@@ -1534,7 +1534,7 @@ function renderNood(){
         delen.push(nvDatumTekst(x));               // alleen de eerste (oudste) datum; de rest staat in het venster van het product
       }
       const opLijst = s !== 'compleet' && nvOpLijst(x);
-      return `<button class="kr-rij" data-nood="${esc(x.id)}"><span class="kr-naam"><b>${esc(x.naam)}</b><span class="nv-sub${kl === 'kr-genoeg' ? ' ok' : ''}">${esc(delen.join(' · '))}</span>${opLijst ? '<span>Staat op de boodschappenlijst</span>' : ''}</span><span class="kr-pil ${kl}">${woord}</span></button>`;
+      return `<button class="kr-rij" data-nood="${esc(x.id)}"><span class="kr-naam"><b>${esc(x.naam)}</b>${delen.map(d => `<span class="nv-sub${kl === 'kr-genoeg' ? ' ok' : ''}">${esc(d)}</span>`).join('')}${opLijst ? '<span>Staat op de boodschappenlijst</span>' : ''}</span><span class="kr-pil ${kl}">${woord}</span></button>`;
     }).join('')}</div></div>`;
   });
   if (q) NV_START.filter(r => norm(r[1]).includes(q) && !lijst.some(x => norm(x.naam) === norm(r[1])))
