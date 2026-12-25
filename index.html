@@ -536,7 +536,7 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
       <button class="hoofdknop" id="nv-scan" style="width:auto;height:50px;padding:0 16px;display:flex;align-items:center;gap:8px;font-size:15px;flex-shrink:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h2.5l1.5-2h4l1.5 2H18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Scannen</button>
     </div>
     <button class="kr-oplijst" id="nv-alles" hidden></button>
-    <p style="margin:0;font-size:13px;line-height:1.5;color:var(--zacht)">Tik op een product om aantal en houdbaarheid bij te werken, of scan wat je in huis haalt. Verloopt het oudste binnen twee maanden, gebruik het dan gewoon in de keuken en koop vervanging.</p>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:var(--zacht)">Tik op een product om aantal en houdbaarheid bij te werken, of scan wat je in huis haalt. Verloopt het oudste binnen de ingestelde termijn (standaard twee maanden, twee weken voor vlees en vriezer), gebruik het dan gewoon in de keuken en koop vervanging.</p>
     <div class="nv-push" id="nv-push" hidden>
       <span style="width:36px;height:36px;border-radius:12px;background:var(--accent-licht);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
       <div class="tekst"><b>Meldingen op je telefoon</b><span id="nv-push-tekst"></span></div>
@@ -669,6 +669,9 @@ select.veld{appearance:none;-webkit-appearance:none;background-image:url("data:i
     </div>
     <div class="nv-invoer" id="nv-tht-rij"><span id="nv-tht-label">Gevuld op</span>
       <input class="nv-datum" id="nv-tht" type="date" aria-labelledby="nv-tht-label">
+    </div>
+    <div class="nv-invoer" id="nv-waarschuw-rij" hidden><label for="nv-waarschuw">Waarschuwen vooraf</label>
+      <select class="nv-getal" id="nv-waarschuw" aria-label="Hoe lang van tevoren waarschuwen" style="width:auto;min-width:120px;font-size:16px"></select>
     </div>
     <button class="kr-oplijst" id="nv-ververst" hidden>Vandaag ververst</button>
     <div class="nv-uitleg" id="nv-uitleg" hidden></div>
@@ -1215,6 +1218,15 @@ function kruidGekocht(itemNaam){
    twee maanden, dan gebruik je het in de keuken en koop je vervanging. */
 const NV_WAARSCHUW_DAGEN = 60;
 const NV_WAARSCHUW_VERVERS = 14;   // water in jerrycans: twee weken van tevoren
+// Hoe lang van tevoren een product op "Vervangen" komt en je een melding krijgt. Zelf in te stellen per product;
+// anders 2 weken voor vlees, vis en vriezerproducten (niet in blik) en 2 maanden voor de rest.
+const NV_WAARSCHUW_KEUZES = [[7, '1 week'], [14, '2 weken'], [30, '1 maand'], [60, '2 maanden'], [90, '3 maanden']];
+const NV_KORT_RE = /gehakt|vlees|kip|vis\b|worst|spek|diepvries|vriezer|vries/i;
+function nvWaarschuwDagen(x){
+  if (x.maanden) return NV_WAARSCHUW_VERVERS;
+  if (x.waarschuw > 0) return x.waarschuw;
+  return nvGroep(x) !== 'Blik en pot' && NV_KORT_RE.test(x.naam || '') ? 14 : NV_WAARSCHUW_DAGEN;
+}
 const NV_START = [
   ['Water', 'Water in jerrycans', 60, 'liter', '4 jerrycans van 15 liter, maximaal 6 maanden bewaren', { maanden: 6 }],
   ['Water', 'Water in pakken', 36, 'liter'],
@@ -1379,7 +1391,7 @@ function nvStatus(x){
   if (tht && (x.aantal || 0) > 0) {
     const d = nvDagenTot(tht);
     if (d < 0) return 'verlopen';
-    if (d <= (x.maanden ? NV_WAARSCHUW_VERVERS : NV_WAARSCHUW_DAGEN)) return 'vervangen';
+    if (d <= nvWaarschuwDagen(x)) return 'vervangen';
   }
   return nvTekort(x) > 0 ? 'aanvullen' : 'compleet';
 }
@@ -1633,7 +1645,7 @@ function vulPrint(){
           + (n ? `<tr class="vak"><td></td><td colspan="5"><div class="vakjes"><em>${x.maanden ? 'Gevuld op:' : 'Houdbaar tot:'}</em>${'<span>__-__-__</span>'.repeat(n)}</div></td></tr>` : '');
       }).join('') + '</tbody></table>';
   });
-  html += '<p class="voet">Noteer per blik, pak of fles de houdbaarheidsdatum in een vakje en zet de vroegste datum in de app. Vervangen: het oudste verloopt binnen twee maanden, gebruik het in de keuken en koop nieuw. Water in jerrycans: elke 6 maanden verversen.</p>';
+  html += '<p class="voet">Noteer per blik, pak of fles de houdbaarheidsdatum in een vakje en zet de vroegste datum in de app. Vervangen: het oudste verloopt binnen de ingestelde termijn (meestal twee maanden), gebruik het in de keuken en koop nieuw. Water in jerrycans: elke 6 maanden verversen.</p>';
   $('#nv-print').innerHTML = html;
   document.body.classList.add('nv-printen');
   return true;
@@ -1683,6 +1695,9 @@ function renderNoodBlad(){
       || '<span class="nv-sub">Nog niets in huis.</span>';
   }
   $('#nv-ververst').hidden = !x.maanden;
+  $('#nv-waarschuw-rij').hidden = !datums || !!x.maanden;
+  const wd = nvWaarschuwDagen(x), wkeuzes = NV_WAARSCHUW_KEUZES.some(k => k[0] === wd) ? NV_WAARSCHUW_KEUZES : NV_WAARSCHUW_KEUZES.concat([[wd, wd + ' dagen']]);
+  $('#nv-waarschuw').innerHTML = wkeuzes.map(k => `<option value="${k[0]}"${k[0] === wd ? ' selected' : ''}>${esc(k[1])}</option>`).join('');
   const s = nvStatus(x), uitleg = $('#nv-uitleg'), tht = nvTht(x);
   uitleg.hidden = !(s === 'vervangen' || s === 'verlopen');
   uitleg.classList.toggle('rood', s === 'verlopen');
@@ -1732,6 +1747,7 @@ $('#nv-partij-nieuw').addEventListener('change', e => {
   const tht = e.target.value; if (!tht) return;
   metNood(y => { const p = nvPartijen(y), zonder = p.find(q => !q.tht && q.n > 0); if (zonder) zonder.n = nvRond(zonder.n - 1); p.push({ tht, n: 1 }); nvSync(y, p); });
 });
+$('#nv-waarschuw').addEventListener('change', e => zetNood('waarschuw', nvGetal(e.target.value)));
 $('#nv-doel').addEventListener('change', e => zetNood('doel', nvGetal(e.target.value)));
 $('#nv-tht').addEventListener('change', e => zetNood('gevuld', e.target.value || ''));
 $('#nv-ververst').addEventListener('click', () => {

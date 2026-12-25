@@ -13,6 +13,7 @@ import webpush from 'npm:web-push@3.6.7';
 const APP_URL = 'https://hendriksenrutger-dev.github.io/Boodschappen/';
 const WAARSCHUW_DAGEN = 60;        // gewone producten: twee maanden van tevoren
 const WAARSCHUW_VERVERS = 14;      // water in jerrycans: twee weken van tevoren
+const KORT_RE = /gehakt|vlees|kip|vis\b|worst|spek|diepvries|vriezer|vries/i;   // zelfde als in de app
 const OPNIEUW_NA_DAGEN = 7;        // dezelfde melding hooguit eens per week
 const MAX_LOS = 3;                 // meer dan dit: één samenvattende melding
 
@@ -43,12 +44,18 @@ function tht(x) {
   if (!x.maanden) return x.tht || '';
   return x.gevuld ? plusMaanden(x.gevuld, x.maanden) : '';
 }
+// Per product in te stellen (x.waarschuw, in dagen); anders 2 weken voor vlees/vis/vriezer (niet in blik), 2 maanden voor de rest
+function waarschuwDagen(x) {
+  if (x.maanden) return WAARSCHUW_VERVERS;
+  if (x.waarschuw > 0) return x.waarschuw;
+  return x.groep !== 'Blik en pot' && KORT_RE.test(x.naam || '') ? 14 : WAARSCHUW_DAGEN;
+}
 function status(x, vandaag) {
   const t = tht(x);
   if (t && getal(x.aantal) > 0) {
     const d = dagenTussen(vandaag, t);
     if (d < 0) return 'verlopen';
-    if (d <= (x.maanden ? WAARSCHUW_VERVERS : WAARSCHUW_DAGEN)) return 'vervangen';
+    if (d <= waarschuwDagen(x)) return 'vervangen';
   }
   return getal(x.doel) - getal(x.aantal) > 0 ? 'aanvullen' : 'compleet';
 }
