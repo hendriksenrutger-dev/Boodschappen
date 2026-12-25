@@ -1895,31 +1895,63 @@ async function renderPush(){
   blok.hidden = false;
   if (!pushKan()) { tk.textContent = 'Werkt niet in deze browser. Installeer de app op je beginscherm.'; kn.innerHTML = ''; return; }
   if (Notification.permission === 'denied') { tk.textContent = 'Geblokkeerd. Zet meldingen voor Boodschappen aan in de instellingen van je telefoon.'; kn.innerHTML = ''; return; }
+  await pushHerstel();
   const sub = await pushAbonnement();
   if (sub) {
     tk.textContent = 'Aan. Elke ochtend als er iets te doen is.';
     kn.innerHTML = '<button type="button" data-push="test">Test</button><button type="button" data-push="uit">Uit</button>';
   } else {
-    tk.textContent = 'Krijg een melding als iets verloopt, ververst of aangevuld moet worden.';
+    tk.textContent = pushWil() ? 'Meldingen stonden aan maar zijn uitgevallen. Tik op Aanzetten om ze weer te starten.' : 'Krijg een melding als iets verloopt, ververst of aangevuld moet worden.';
     kn.innerHTML = '<button type="button" class="vol" data-push="aan">Aanzetten</button>';
   }
 }
-async function pushAan(){
-  if ((await Notification.requestPermission()) !== 'granted') { toast('Geen toestemming voor meldingen'); renderPush(); return; }
+// Onthoudt dat jij meldingen wilt, ook als de browser het abonnement kwijtraakt (verlopen, opgeruimd, app opnieuw geïnstalleerd)
+const PUSH_WIL = 'boodschappen_push_aan';
+const pushWil = () => { try { return localStorage.getItem(PUSH_WIL) === '1'; } catch { return false; } };
+const pushWilZet = aan => { try { aan ? localStorage.setItem(PUSH_WIL, '1') : localStorage.setItem(PUSH_WIL, '0'); } catch {} };
+async function pushAbonneer(){
   let sleutel = '';
   try { const r = await fetch(PUSH_URL + '?sleutel=1', { headers: { apikey: SUPABASE_ANON_KEY } }); if (r.ok) sleutel = (await r.json()).publicKey || ''; } catch {}
-  if (!sleutel) { toast('De meldingsdienst is nog niet ingesteld in Supabase'); return; }
+  if (!sleutel) { const f = new Error('geen sleutel'); f.geenSleutel = true; throw f; }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64NaarBytes(sleutel) });
+  await pushOpslaan(sub);
+}
+async function pushOpslaan(sub){
+  const j = sub.toJSON();
+  await api('POST', 'push_abonnementen?on_conflict=endpoint', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, 'resolution=merge-duplicates,return=minimal');
+}
+// Elke keer dat de app opent: staan meldingen nog aan zoals jij het wilde? Zo niet, herstel het zonder iets te vragen.
+let pushHersteld = false;
+async function pushHerstel(){
+  if (pushHersteld || !pushKan() || Notification.permission !== 'granted') return;
+  pushHersteld = true;
   try {
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64NaarBytes(sleutel) });
-    const j = sub.toJSON();
-    await api('POST', 'push_abonnementen?on_conflict=endpoint', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, 'resolution=merge-duplicates,return=minimal');
+    const sub = await pushAbonnement();
+    if (sub) {
+      if (!pushWil()) pushWilZet(true);                  // al aan van vóór deze controle
+      await pushOpslaan(sub);                            // staat de telefoon nog in de database? (de server ruimt dode adressen op)
+    } else if (pushWil()) {
+      await pushAbonneer();                              // het abonnement was weg: opnieuw aanmelden
+      toast('Meldingen opnieuw aangezet');
+      if (huidig === 'nood') renderPush();
+    }
+  } catch { pushHersteld = false; }                      // geen bereik: de volgende keer dat de app opent opnieuw
+}
+async function pushAan(){
+  if ((await Notification.requestPermission()) !== 'granted') { toast('Geen toestemming voor meldingen'); renderPush(); return; }
+  try {
+    await pushAbonneer(); pushWilZet(true);
     toast('Meldingen staan aan');
-  } catch (e) { toast('Aanzetten mislukt' + (e && e.status ? ' (' + e.status + ')' : '')); }
+  } catch (e) {
+    if (e && e.geenSleutel) { toast('De meldingsdienst is nog niet ingesteld in Supabase'); return; }
+    toast('Aanzetten mislukt' + (e && e.status ? ' (' + e.status + ')' : ''));
+  }
   renderPush();
 }
 async function pushUit(){
   const sub = await pushAbonnement();
+  pushWilZet(false);                                     // bewust uit: niet vanzelf herstellen
   if (sub) {
     try { await api('DELETE', 'push_abonnementen?endpoint=eq.' + encodeURIComponent(sub.endpoint)); } catch {}
     try { await sub.unsubscribe(); } catch {}
@@ -2787,6 +2819,7 @@ function start(){
   Promise.all([laadAlles().catch(() => {}), ahCheck]).then(([, bijAH]) => {
     if (bijAH && !noodAct) toonWaarschuwing(); else verbergSplash();
     nvStartBijwerken();
+    pushHerstel();
     if (noodAct) noodActie(noodAct, noodId);
   });
 }
