@@ -1228,7 +1228,7 @@ function nvWaarschuwDagen(x){
   return nvGroep(x) !== 'Blik en pot' && NV_KORT_RE.test(x.naam || '') ? 14 : NV_WAARSCHUW_DAGEN;
 }
 const NV_START = [
-  ['Water', 'Water in jerrycans', 60, 'liter', '4 jerrycans van 15 liter, maximaal 6 maanden bewaren', { maanden: 6 }],
+  ['Water', 'Water in jerrycans', 40, 'liter', '4 jerrycans van 10 liter, maximaal 6 maanden bewaren', { maanden: 6 }],
   ['Water', 'Water in pakken', 36, 'liter'],
   ['Basis', 'Gewone rijst', 5, 'pakken', '', { inhoud: '500 g' }],
   ['Basis', 'Gewone pasta of spaghetti', 5, 'pakken', '', { inhoud: '500 g' }],
@@ -1268,11 +1268,11 @@ const NV_START = [
   ['Overige spullen', 'Reservesleutels huis en auto', 1, ''],
   ['Overige spullen', 'Medicijnen', 2, 'weken', 'voorraad van vaste medicijnen'],
   ['Overige spullen', 'Waterdichte tas', 1, ''],
-  ['Overige spullen', 'Jerrycans van 15 liter', 4, 'stuks'],
+  ['Overige spullen', 'Jerrycans van 10 liter', 4, 'stuks'],
 ];
 // Verhoog dit getal als de startlijst verandert: een bestaande noodvoorraad wordt dan één keer bijgewerkt
 // (nodig, categorie en toelichting volgens de startlijst, nieuwe producten erbij; in huis, datums en codes blijven).
-const NV_START_VERSIE = 6;
+const NV_START_VERSIE = 7;
 const NV_VOEDSEL = ['Water', 'Basis', 'Groenten', 'Peulvruchten', 'Tomaten in blik', 'Blik en pot', 'Overig voedsel'];
 // Oude namen van categorieën (een telefoon met een oudere versie kan ze nog gebruiken)
 const NV_OUDE_GROEPEN = { 'Groenten in blik': 'Groenten' };
@@ -1461,12 +1461,28 @@ function nvMedicijnenInWeken(l){
     Object.assign(y, { doel: st[2], eenheid: st[3], notitie: y.notitie || st[4], aantal: 0, tht: '' }); delete y.partijen;
   });
 }
+// Versie 7: de jerrycans zijn van 10 liter. Alleen de omschrijving en de naam van het product veranderen,
+// en alleen als er nog de oude tekst staat. Aantallen, nodig, datums en codes blijven zoals ze zijn.
+function nvJerrycans10(l){
+  let n = 0;
+  l.forEach(x => {
+    if (norm(x.naam) === norm('Water in jerrycans') && x.notitie === '4 jerrycans van 15 liter, maximaal 6 maanden bewaren') { x.notitie = '4 jerrycans van 10 liter, maximaal 6 maanden bewaren'; n++; }
+    if (norm(x.naam) === norm('Jerrycans van 15 liter')) { x.naam = 'Jerrycans van 10 liter'; n++; }
+  });
+  return n;
+}
 function nvStartBijwerken(){
   const lijst = nood();
   const versie = nvGetal(D.inst.noodvoorraad_versie);
   if (!lijst.length || versie >= NV_START_VERSIE) return;
+  if (versie >= 6) {
+    wijzigNood(l => { nvJerrycans10(l); });
+    wijzig({ tabel: T.inst, soort: 'upsert', rij: { sleutel: 'noodvoorraad_versie', waarde: String(NV_START_VERSIE) } });
+    toast('Noodvoorraad bijgewerkt: jerrycans van 10 liter');
+    return;
+  }
   if (versie >= 3) {
-    wijzigNood(l => { nvHernoemGroepen(l); nvGroentenZelf(l); nvPeulvruchten(l); });
+    wijzigNood(l => { nvJerrycans10(l); nvHernoemGroepen(l); nvGroentenZelf(l); nvPeulvruchten(l); });
     wijzig({ tabel: T.inst, soort: 'upsert', rij: { sleutel: 'noodvoorraad_versie', waarde: String(NV_START_VERSIE) } });
     toast('Noodvoorraad bijgewerkt: Groenten en Peulvruchten tellen samen, bonen staan onder Peulvruchten');
     return;
@@ -1614,7 +1630,7 @@ $('#nv-alles').addEventListener('click', () => {
 // Hoeveel vakjes om houdbaarheidsdatums op papier te noteren (één per blik, pak of fles)
 const NV_TEL = ['pakken', 'pak', 'blikken', 'blik', 'blikken of potten', 'potten', 'pot', 'zakken', 'flessen', 'stuks'];
 function nvVakjes(x){
-  if (x.maanden) return Math.max(1, Math.ceil(nvGetal(x.doel) / 15));               // jerrycans van 15 liter: vuldatum per jerrycan
+  if (x.maanden) return Math.max(1, Math.ceil(nvGetal(x.doel) / 10));               // jerrycans van 10 liter: vuldatum per jerrycan
   if (!NV_VOEDSEL.includes(nvGroep(x))) return /ehbo/i.test(x.naam) ? 3 : 0;  // spullen: alleen de EHBO-doos
   if (NV_TEL.includes(x.eenheid)) return Math.min(24, Math.max(1, Math.ceil(nvGetal(x.doel))));
   if (x.eenheid === 'liter') return Math.min(8, Math.max(1, Math.ceil(nvGetal(x.doel))));
